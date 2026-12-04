@@ -1,97 +1,19 @@
-# 配图决策表
+# Visual grammar
 
-图不是装饰。它的唯一作用是：把文字里「谁和谁有关系」这句话，变成一眼能看出来的形状。
+Choose the simplest representation that reduces understanding cost.
 
-## 第一步：先判断该不该画
+| Meaning | Representation |
+| --- | --- |
+| Steps, conditions, branching | flow |
+| Participants, dependencies, calls | relationship |
+| Parts and layers | hierarchy |
+| Milestones with known order | timeline (not proportional time) |
+| Comparable alternatives / parameters | comparison table |
+| Comparable nonnegative values | bars |
+| A simple independent list or unclear relationship | no diagram |
 
-出现以下任一情况，**不画图**：
+One figure explains one idea; maximum two. Use 2–5 nodes, concise labels, readable spacing and a conclusion-style caption. Avoid decorative icons, unsupported arrows, inferred causality and invented numbers. Explicitly label direction and conditions in the text alternative. A comparison uses actual comparable dimensions; a missing value remains missing. Bars start at zero; do not put different units or inconsistent denominators on one scale.
 
-- 只是并列的 3 条注意事项（用列表）
-- 只有一个对象，没有关系
-- 关系超过 8 条，或需要解释超过 1 分钟
-- 画出来只是把原文句子塞进方框
+Use the model contract to make each node, edge, item and row traceable. HTML renders safe inline SVG or tables, no CDN; Markdown renders Mermaid for graph types, tables for comparison and values. The accessible text alternative preserves relation labels and evidence even if the graphic cannot render. Graphs use grid positions; inspect crossing arrows, cramped labels and small-screen readability. If a graph is crowded, simplify, split or use a table. Never use untrusted raw SVG/HTML supplied by the document.
 
-其余情况，按关系类型选图。
-
-## 第二步：选图型
-
-| 原文里的关系 | 用哪种图 | 典型场景 |
-|---|---|---|
-| 有先后、有分支、有判断 | 流程图（横向或纵向） | 发布流程、审批流、排障步骤 |
-| 谁依赖谁、谁调用谁 | 依赖图 / 分层块 | 服务依赖、模块关系 |
-| 包含与被包含 | 树 / 分层容器 | 目录结构、权限层级 |
-| 两个以上方案取舍 | 对比卡 / 2×2 矩阵 | 选型、参数选择 |
-| 原因导致结果 | 因果链 | 故障归因、性能问题 |
-| 有明确时间或阶段 | 时间轴 / 甘特 | 上线计划、迁移阶段 |
-| 状态会互相转换 | 状态机 | 订单状态、任务生命周期 |
-
-一页最多 **2 张图**；能一张讲完就不画两张。
-
-## 第三步：定图题
-
-- 图题必须是**一句结论**，不是名词短语。
-- ❌ 「系统架构图」
-- ✅ 「请求先过网关，失败才回落直连」
-
-图题写在 `<figcaption>` 里，图上不再重复标题。
-
-## 硬性规范
-
-### 内容
-
-- 节点 ≤ **5** 个；超过就合并、分组，或拆成两张图
-- 连线 ≤ **8** 条；每条线只表达一种关系
-- 节点标签 ≤ **8 个汉字**（英文 ≤ 16 字符），细节放正文
-- 图里不写句子、不写段落、不放图例说明文字
-- 只表达**一种**关系；流程和对比不要混在一张图里
-
-### 视觉
-
-- 中性色打底，**只给 1 个焦点**上色（关键步骤 / 推荐路径 / 风险点）
-- 不用渐变、阴影、3D、图标堆叠
-- 箭头统一：细线 + 小三角，线宽 1.5
-- 节点圆角 8px，浅色填充 + 1px 描边
-- 字号只允许两档：节点标题 14px，辅助说明 12px
-
-### 技术
-
-内联 SVG，不引外部库、不引图片：
-
-```html
-<svg viewBox="0 0 720 H" width="100%" height="auto" role="img" aria-label="图题">
-  <defs>
-    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4"
-            markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
-      <path d="M1 1 L7 4 L1 7 Z" fill="#8A8A93"/>
-    </marker>
-  </defs>
-  <!-- 节点与连线 -->
-</svg>
-```
-
-坐标规划（画之前先算，算不下就减内容）：
-
-- 画布宽 720，左右安全边距 ≥40
-- 同排节点间距 ≥32；流程步骤之间 ≥60
-- 上下两排间距 ≥28；中间有连线文字时 ≥56
-- 节点宽度 ≈ `max(标题字数×14, 说明字数×12) + 24`
-- 高度 H = 最低元素 + 40
-- 连线不能穿过无关节点或文字；标签不能压线
-
-### 自检（全过才交付）
-
-- [ ] 遮住正文，只看图能说出这句结论
-- [ ] 图上每个字都能在 14px/12px 下读清
-- [ ] 没有一条线穿过方框或文字
-- [ ] 只有一个视觉焦点
-- [ ] 去掉图后，结论仍能从正文读到？——若完全是重复，删图
-
-## 常见错误
-
-| 错误 | 改法 |
-|---|---|
-| 图里写满原文句子 | 节点只留关键词，句子回正文 |
-| 五种颜色表示五个步骤 | 全部中性，只标 1 个关键步骤 |
-| 流程图画成环形又交叉 | 拆成「主流程」+「异常分支」两张 |
-| 图题是「XX 流程图」 | 改成结论句 |
-| 用图片/外部 CDN | 改内联 SVG，保证离线可看 |
+Before delivery, compare the graphic to the original source, not just the text summary. If the diagram does not improve comprehension, omit it.

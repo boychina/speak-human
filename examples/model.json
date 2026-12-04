@@ -1,0 +1,273 @@
+{
+  "version": 1,
+  "language": "zh-CN",
+  "title": "测试环境账号迁移",
+  "source": {
+    "name": "before.md",
+    "coverage": "complete"
+  },
+  "reader": {
+    "role": "执行者",
+    "goal": "确认迁移影响与操作截止时间"
+  },
+  "overview": {
+    "text": "12 月 15 日晚切换测试环境认证：个人账号自动迁移，服务账号须在 12 月 17 日 18:00 前人工登记。",
+    "kind": "stated",
+    "refs": [
+      "window",
+      "personal",
+      "service"
+    ]
+  },
+  "keyPoints": [
+    {
+      "text": "仅涉及 test- 前缀的 17 个测试服务，生产环境不受影响。",
+      "kind": "stated",
+      "refs": [
+        "scope",
+        "prod"
+      ]
+    },
+    {
+      "text": "未登记的服务账号从 12 月 18 日起调用返回 401。",
+      "kind": "stated",
+      "refs": [
+        "failure"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "text": "提前安装公司统一的身份验证器；切换完成后重新登录，首次登录绑定多因素认证（MFA）。",
+      "kind": "stated",
+      "refs": [
+        "mfa",
+        "token"
+      ]
+    },
+    {
+      "text": "各服务负责人在 12 月 17 日 18:00 前，在权限平台完成人工登记（服务账号预计 9 个）。",
+      "kind": "stated",
+      "refs": [
+        "service"
+      ]
+    }
+  ],
+  "details": [
+    {
+      "text": "切换窗口为 12 月 15 日 22:00 至次日 02:00；切换完成后原有访问令牌统一失效。",
+      "kind": "stated",
+      "refs": [
+        "window",
+        "token"
+      ]
+    },
+    {
+      "text": "平台团队安排专人值守；窗口期异常可在 02:00 前联系 SRE 值班回滚，配置以回滚时状态为准。",
+      "kind": "stated",
+      "refs": [
+        "duty",
+        "rollback"
+      ]
+    }
+  ],
+  "risks": [
+    {
+      "text": "建议在窗口期避免执行批量任务和定时任务，以免令牌失效导致任务中断。",
+      "kind": "stated",
+      "refs": [
+        "batch"
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "text": "预计 9 个服务账号的完整名单及登记成功判定是什么？",
+      "why": "负责人需要核对是否漏登记。",
+      "refs": [
+        "service"
+      ]
+    },
+    {
+      "text": "回滚后服务账号是否需要重新登记？",
+      "why": "原文只描述配置状态，没有说明登记数据。",
+      "refs": [
+        "rollback",
+        "service"
+      ]
+    }
+  ],
+  "anchors": [
+    {
+      "id": "scope",
+      "location": "二、实施范围",
+      "startLine": 11,
+      "endLine": 11,
+      "quote": "本次迁移覆盖测试环境中以 test- 为前缀命名的全部 17 个服务。"
+    },
+    {
+      "id": "prod",
+      "location": "二、实施范围",
+      "startLine": 11,
+      "endLine": 11,
+      "quote": "生产环境不在本次实施范围内，相关服务不受任何影响。"
+    },
+    {
+      "id": "window",
+      "location": "三、实施安排",
+      "startLine": 15,
+      "endLine": 15,
+      "quote": "本次迁移窗口定于 12 月 15 日 22:00 至次日 02:00。"
+    },
+    {
+      "id": "token",
+      "location": "三、实施安排",
+      "startLine": 15,
+      "endLine": 15,
+      "quote": "切换完成后，原有访问令牌将统一失效，需重新登录后方可继续使用。"
+    },
+    {
+      "id": "personal",
+      "location": "三、实施安排",
+      "startLine": 17,
+      "endLine": 17,
+      "quote": "对于个人账号，系统将自动完成迁移，用户无需进行额外操作。"
+    },
+    {
+      "id": "service",
+      "location": "三、实施安排",
+      "startLine": 17,
+      "endLine": 17,
+      "quote": "对于服务账号（预计 9 个），由于不涉及交互式登录，无法纳入自动迁移范围，需由各服务负责人于 12 月 17 日 18:00 前在权限平台完成人工登记。"
+    },
+    {
+      "id": "mfa",
+      "location": "四、注意事项",
+      "startLine": 22,
+      "endLine": 22,
+      "quote": "迁移完成后，首次登录需完成多因素认证（MFA）绑定，请提前安装公司统一的身份验证器。"
+    },
+    {
+      "id": "failure",
+      "location": "四、注意事项",
+      "startLine": 23,
+      "endLine": 23,
+      "quote": "自 12 月 18 日起，未完成登记的服务账号发起的调用将统一返回 401"
+    },
+    {
+      "id": "rollback",
+      "location": "四、注意事项",
+      "startLine": 24,
+      "endLine": 24,
+      "quote": "如在窗口期内出现异常情况，可在 02:00 前联系 SRE 值班进行回滚，回滚后相关配置以回滚时状态为准。"
+    },
+    {
+      "id": "batch",
+      "location": "五、保障措施",
+      "startLine": 28,
+      "endLine": 28,
+      "quote": "建议各团队在迁移窗口期内避免执行批量任务和定时任务，以免因令牌失效导致任务中断。"
+    },
+    {
+      "id": "duty",
+      "location": "五、保障措施",
+      "startLine": 28,
+      "endLine": 28,
+      "quote": "平台团队将安排专人值守，及时响应迁移过程中出现的各类问题。"
+    }
+  ],
+  "diagrams": [
+    {
+      "type": "flow",
+      "title": "个人账号自动迁移，服务账号走人工登记",
+      "refs": [
+        "personal",
+        "service",
+        "failure"
+      ],
+      "nodes": [
+        {
+          "id": "start",
+          "label": "账号迁移",
+          "row": 0,
+          "col": 1,
+          "refs": [
+            "window"
+          ]
+        },
+        {
+          "id": "personal",
+          "label": "个人账号",
+          "row": 1,
+          "col": 0,
+          "refs": [
+            "personal"
+          ]
+        },
+        {
+          "id": "service",
+          "label": "服务账号",
+          "row": 1,
+          "col": 2,
+          "refs": [
+            "service"
+          ]
+        },
+        {
+          "id": "auto",
+          "label": "自动迁移",
+          "row": 2,
+          "col": 0,
+          "refs": [
+            "personal"
+          ]
+        },
+        {
+          "id": "manual",
+          "label": "人工登记",
+          "row": 2,
+          "col": 2,
+          "refs": [
+            "service"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "start",
+          "to": "personal",
+          "refs": [
+            "personal"
+          ]
+        },
+        {
+          "from": "start",
+          "to": "service",
+          "refs": [
+            "service"
+          ]
+        },
+        {
+          "from": "personal",
+          "to": "auto",
+          "refs": [
+            "personal"
+          ]
+        },
+        {
+          "from": "service",
+          "to": "manual",
+          "refs": [
+            "service"
+          ]
+        }
+      ]
+    }
+  ],
+  "audit": {
+    "status": "reviewed",
+    "notes": [
+      "示例逐条对照 before.md；原文未给出额外名单提交日期或登记回执，不补写。"
+    ]
+  }
+}

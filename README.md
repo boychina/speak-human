@@ -1,0 +1,29 @@
+# Speak Human! · 说人话！
+
+Less noise. More meaning. AI should reduce the cost of understanding, not just writing.
+
+Speak Human is an Agent Skill for reading dense documents: conclusions first, useful visuals, source evidence, and gaps instead of invented answers. It is not an AI detector or AI-writing disguise tool.
+
+## Use the Skill
+
+Clone this repository into a skill directory supported by your Agent, with the folder named speak-human. The root SKILL.md is the entry; keep references, templates and scripts alongside it. Enable/reload skills according to your host. Example prompts:
+
+- “用 speak-human 帮我看懂这份方案，先告诉我结论，画出关键关系。”
+- “Explain this document for an engineer; distinguish confirmed decisions from proposals.”
+
+V0.1 defaults to a general reader, adapting to an explicit reader task. It accepts text and files the host can actually read. The Agent interprets; local scripts produce HTML and Markdown. No independent model API, server or database. Node.js 20+ is required only for file rendering and tests.
+
+## Try the included example
+```sh
+git clone https://github.com/boychina/speak-human.git
+cd speak-human
+npm test
+npm run example
+```
+Open .example-output/report.html offline, or read report.md. The command refuses to replace existing reports; choose a new directory for subsequent runs. See [input](examples/before.md), [HTML example](examples/after.html), [Markdown example](examples/after.md) and [intermediate model](examples/model.json).
+
+## Architecture and scope
+
+Agent → source-grounded model → semantic review → deterministic structural validation → HTML / Markdown. Reader mode first; the model and rules are designed for later Writer mode. No automatic PDF/Word extraction, external API, user tracking, or published comprehension benchmark in this release. Host parsing and human/Agent fidelity review are still required; source quote matching is not a truth check.
+
+See [roadmap](docs/design-notes.md), [visual grammar](references/diagram-map.md) and [evaluation plan](evals/README.md). Do not include private documents in contributions. No license has been selected in this change; public visibility alone does not grant reuse rights.

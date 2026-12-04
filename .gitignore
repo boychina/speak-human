@@ -1,7 +1,7 @@
-# 本地验证案例：示例原文与生成产物，不入库
+# Local verification inputs and outputs
 verification-cases/
-
-# 工具缓存
+.example-output/
+node_modules/
 .DS_Store
 .screenshots/
 .trae-html-share-packages/

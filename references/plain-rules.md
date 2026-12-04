@@ -1,110 +1,16 @@
-# 人话十条
+# Plain language
+- Start with the answer; give the minimum context needed to interpret it.
+- One sentence, one main idea. Use familiar words, active voice, and short paragraphs.
+- Replace abstract promises with concrete actions, objects, and results only when the source supports them.
+- Preserve obligation: must ≠ should ≠ may; proposed ≠ approved; estimated ≠ confirmed. Preserve negatives, units, dates, scope, conditions, and exceptions.
+- Explain technical terms on first use without replacing precise identifiers. If the term cannot be resolved, flag it.
+- Place prerequisites and exceptions before the action they constrain. Do not invent a reader task, owner, deadline or acceptance criterion.
+- Remove repetitive phrasing and empty slogans, but never remove critical qualifications to meet a length target. Put lower-priority details behind the deep-reading layer.
+- Keep protected legal, medical, financial and safety clauses verbatim in details; explain separately without changing meaning.
+- Write in the user's language. Use examples or analogies only when clearly marked and helpful; do not present them as source facts.
 
-给执行者写东西，目标是「看完能动手」，不是「显得专业」。
-
----
-
-## 1. 一句话只放一个意思
-
-一句话里出现两个以上动作、条件或转折，就拆开。
-
-- ❌ 在确保配置中心已完成灰度发布且监控指标连续 30 分钟无异常的前提下，可执行后续的数据库迁移操作。
-- ✅ 先确认两件事：配置中心已灰度发布；监控连续 30 分钟无异常。都满足后，再迁移数据库。
-
-## 2. 动作句用动词开头
-
-删掉「需要」「应当」「建议进行」这类缓冲词，直接说要做什么。
-
-- ❌ 建议对相关配置文件进行备份操作。
-- ✅ 备份配置文件到 `backup/`。
-
-## 3. 每段第一句就是结论
-
-读者没耐心读到最后一句。
-
-- ❌ 经过对三个方案的对比分析，考虑到成本、维护性和团队熟悉度等多方面因素，我们认为方案 B 更合适。
-- ✅ 选方案 B。原因是维护成本最低，团队已有经验。
-
-## 4. 删掉不承载信息的套话
-
-统一清理这几类词：
-
-> 值得注意的是 / 综上所述 / 在当今环境下 / 随着业务发展 / 众所周知 / 具有重要意义 / 有效提升 / 全面赋能 / 进一步 / 一定程度上 / 相关 / 相应的
-
-删完如果语义没变，就说明它本来就不该在。
-
-## 5. 术语首次出现给一句人话解释
-
-格式：`中文名（原文术语）：一句话说明它是什么、用来干什么。`
-
-- ❌ 配置 TTL 后生效。
-- ✅ 配置 TTL（Time To Live，缓存有效期）：数据在缓存里最多保留多久，超过就重新拉取。
-
-后文只用中文名，不再中英混排。
-
-## 6. 数字必须带单位和参照
-
-孤立的数字等于没写。
-
-- ❌ 超时时间设置为 300。
-- ✅ 超时时间设为 300 秒（5 分钟）；超过后任务直接失败，不重试。
-
-## 7. 条件和例外往前放
-
-执行者最怕照着做完才发现有前提。前提、适用范围、例外，放在步骤之前，用独立一行写。
-
-- ❌ 按以下步骤操作（仅限预发环境，生产环境需走审批）。
-- ✅ 适用范围：仅预发环境。生产环境执行前必须先走变更审批。
-
-## 8. 直接称呼读者，别用「用户」「相关人员」
-
-- ❌ 相关人员需完成权限申请。
-- ✅ 你去 `权限平台` 申请 `db-write` 角色，审批人填你的组长。
-
-## 9. 能列步骤就不要写成长段
-
-步骤超过 2 步就用有序列表，每步写清「输入 → 动作 → 输出」。
-
-```
-1. 拉取最新配置：git pull origin main
-   完成标准：本地无冲突，HEAD 与远端一致
-2. 重启服务：./scripts/restart.sh api
-   完成标准：日志出现 "server ready"
-```
-
-## 10. 先删，再写，最后卡长度
-
-删除优先级（从高到低）：
-
-1. 套话和重复表述
-2. 没有执行价值的背景铺垫
-3. 原文的目录结构和过渡段
-4. 可以用表格替代的并列描述
-
-保留优先级（任何情况下都不删）：
-
-1. 数字、单位、阈值
-2. 条件、例外、适用范围
-3. 风险、失败后的处理方式
-4. 责任人和审批要求
-
-**长度红线**：正文（动作 + 结论 + 风险 + 未说明）≤ max(原文 1/3, 600 字)；速览 ≤150 字。超了继续按上面的顺序删，不许压字号。
-
----
-
-## 改写边界
-
-以下内容**保留原句**，只在下面另起一行加解释：
-
-- 法律、合规、合同条款
-- 医疗、药品、剂量相关
-- 财务口径、计算公式
-- 安全操作、危险告警
-
-格式：
-
-> 原文：……
->
-> 人话：这句话的意思是……；你必须做的是……。
-
-原文没写的信息，不要补。写进「原文未说明」区块。
+Examples:
+- “预计 9 个账号” → “预计有 9 个账号”，not “有 9 个账号”.
+- “建议备份配置” → “建议先备份配置”，not “必须备份到 backup/” if no path is given.
+- “全面赋能业务” → “原文没有说明具体做法”，if the rest of the source does not specify one.
+- “A 和 B 分别处理” → show parallel branches; never imply A happens before B.
