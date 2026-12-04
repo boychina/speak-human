@@ -1,5 +1,5 @@
-# 本地示例原文与生成产物，不入库
-ignore/
+# 本地验证案例：示例原文与生成产物，不入库
+verification-cases/
 
 # 工具缓存
 .DS_Store
