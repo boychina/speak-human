@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多专业文档章节替换与合并 · 人话版</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #FFFFFF;
+    --surface: #F7F7F8;
+    --text: #17181A;
+    --muted: #5B5F66;
+    --border: #E4E5E8;
+    --accent: #0B7A4B;
+    --accent-soft: #E8F7EF;
+    --warn: #9A5B00;
+    --warn-soft: #FDF3E3;
+    --danger: #B3261E;
+    --danger-soft: #FCEDEC;
+    --radius: 10px;
+    --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --mono: "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #141517;
+      --surface: #1C1E21;
+      --text: #E8E8EA;
+      --muted: #A0A4AB;
+      --border: #2E3136;
+      --accent: #4ADE96;
+      --accent-soft: #123326;
+      --warn: #F0B35E;
+      --warn-soft: #33260F;
+      --danger: #F2857D;
+      --danger-soft: #351714;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 15px/1.7 var(--font);
+  }
+  .page { max-width: 860px; margin: 0 auto; padding: 48px 24px 72px; }
+
+  .kicker {
+    font-size: 12px;
+    letter-spacing: .08em;
+    color: var(--accent);
+    margin: 0 0 10px;
+  }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0 0 14px; letter-spacing: -.01em; }
+  .lede {
+    font-size: 17px;
+    line-height: 1.6;
+    margin: 0 0 16px;
+    padding-left: 14px;
+    border-left: 3px solid var(--accent);
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 12px;
+    color: var(--muted);
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  section { margin-top: 40px; }
+  h2 {
+    font-size: 18px;
+    line-height: 1.4;
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h2::before {
+    content: "";
+    width: 4px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+  .section-note { font-size: 13px; color: var(--muted); margin: -8px 0 14px; }
+
+  .actions { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .action {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .action-num {
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  @media (prefers-color-scheme: dark) { .action-num { color: #0C2318; } }
+  .action-do { font-weight: 600; margin: 0 0 3px; }
+  .action-done { font-size: 13px; color: var(--muted); margin: 0; }
+  .action-done b { color: var(--text); font-weight: 500; }
+
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card {
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .card .claim { font-weight: 600; margin: 0 0 4px; }
+  .card .why { font-size: 13px; color: var(--muted); margin: 0; }
+  .ref {
+    font-size: 12px;
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ref:hover { text-decoration: underline; }
+
+  figure {
+    margin: 0;
+    padding: 20px 20px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  code {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: var(--surface);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; }
+  .table-wrap + .table-wrap { margin-top: 18px; }
+  th:first-child, td:first-child { width: 26%; }
+  .table-title { font-size: 13px; font-weight: 600; margin: 26px 0 8px; }
+  .table-title:first-child { margin-top: 0; }
+
+  .risks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .risk {
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    background: var(--warn-soft);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  }
+  .risk-title { font-weight: 600; margin: 0 0 2px; }
+  .risk-body { font-size: 13px; color: var(--muted); margin: 0; }
+  .risk-body b { color: var(--text); font-weight: 500; }
+
+  .open { margin: 0; padding-left: 20px; }
+  .open li { margin-bottom: 6px; }
+  .open li span { color: var(--muted); font-size: 13px; }
+
+  .anchors { font-size: 12px; color: var(--muted); margin: 0; padding-left: 18px; }
+  .anchors li { margin-bottom: 4px; }
+  .anchors li:target { color: var(--accent); }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 640px) {
+    .page { padding: 32px 16px 56px; }
+    h1 { font-size: 23px; }
+    .lede { font-size: 16px; }
+    .cards { grid-template-columns: 1fr; }
+    table { font-size: 13px; }
+    th, td { padding: 8px 10px; }
+    th:first-child, td:first-child { width: 30%; }
+  }
+
+  @media print {
+    :root { --bg: #fff; --surface: #fff; --text: #000; --muted: #444; --border: #ccc; }
+    body { font-size: 12pt; }
+    .page { max-width: none; padding: 0; }
+    section, .action, .card, figure, .risk, tr { page-break-inside: avoid; }
+    .ref { color: #000; }
+    .no-print { display: none; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <header>
+    <p class="kicker">人话版 · 给执行者</p>
+    <h1>多专业文档章节替换与合并</h1>
+    <p class="lede">只做网页端：各专业在 Word 里只改自己负责的章节再上传。上传只记录，管理员手动合并才生成新版本；有冲突一律退回人工。</p>
+    <div class="meta">
+      <span>预计阅读 4 分钟</span>
+      <span>原文：多专业文档章节替换与合并交互说明（草案第一版，2026-12-02）</span>
+      <span>整理于 2026-12-04</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>你要做什么</h2>
+    <ol class="actions">
+      <li class="action">
+        <span class="action-num">1</span>
+        <div>
+          <p class="action-do">搭页面骨架：顶部一级入口「协同文档」，做列表、新建四步向导、详情三个主界面</p>
+          <p class="action-done">完成标准：<b>9 个页面/弹窗都能从列表或详情走到</b>。详情左侧固定约 320px 章节树，右侧放提交卡片、预检结论条、时间线。页签切换不刷新整页。<a class="ref" href="#a9">§3</a></p>
+        </div>
+      </li>
+      <li class="action">
+        <span class="action-num">2</span>
+        <div>
+          <p class="action-do">实现状态与权限：按 6 种文档状态和 2 类角色控制每个按钮</p>
+          <p class="action-done">完成标准：<b>状态矩阵里每一格的行为都正确</b>；禁用按钮 hover 说明缺什么，不许隐藏。<a class="ref" href="#a7">§7</a></p>
+        </div>
+      </li>
+      <li class="action">
+        <span class="action-num">3</span>
+        <div>
+          <p class="action-do">接文案和异常：把 10 条关键文案写进文案表，补齐 9 类异常场景</p>
+          <p class="action-done">完成标准：<b>非 docx、超 50MB、断网、重复合并、空文档、章节被删都有明确提示和下一步</b>。<a class="ref" href="#a8">§8</a> <a class="ref" href="#a9b">§9</a></p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>关键结论</h2>
+    <div class="cards">
+      <article class="card">
+        <p class="claim">网页端是唯一完整入口，客户端只做通知和跳转</p>
+        <p class="why">Word 文本适合在浏览器处理，两端各做一套的成本更高。<a class="ref" href="#a1">§1.3 / §5.9</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">提交只记录，合并才生效</p>
+        <p class="why">界面必须把这条界线反复说清，否则用户会以为上传完别人就能看到。<a class="ref" href="#a2">§2.1 / §8</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">不做自动合并，冲突一律退回人工</p>
+        <p class="why">同章两份不同提交才算冲突，同专业多次提交取最新。管理员可指定采用，但要填理由。<a class="ref" href="#a3">§2.3 / §5.7</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">合并是后台任务：可离开，不可取消，失败整次重跑</p>
+        <p class="why">半途中断会产生半成品，所以不从中断处续做。<a class="ref" href="#a5">§4.4 / §5.6</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">预检（上传后先比对章节结构）只有三种结论：通过、越界提示、阻断</p>
+        <p class="why">阻断分结构不匹配、格式不正确、章节缺失或新增，不提供「强制提交」。<a class="ref" href="#a6">§5.5</a></p>
+      </article>
+    </div>
+  </section>
+
+  <section>
+    <h2>一张图看懂</h2>
+    <figure>
+      <svg viewBox="0 0 720 430" width="100%" height="auto" role="img" aria-label="提交只记录，管理员手动合并才生成新版本；有冲突必须人工处理">
+        <defs>
+          <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4"
+                  markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+            <path d="M1 1 L7 4 L1 7 Z" fill="#8A8A93"/>
+          </marker>
+        </defs>
+
+        <!-- 连线 -->
+        <line x1="220" y1="80" x2="220" y2="113" stroke="#8A8A93" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <line x1="220" y1="180" x2="220" y2="213" stroke="#8A8A93" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="232" y="203" font-size="12" style="fill:var(--muted)">全部专业交齐</text>
+        <line x1="220" y1="290" x2="220" y2="323" stroke="#8A8A93" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="232" y="313" font-size="12" style="fill:var(--muted)">无冲突</text>
+        <line x1="320" y1="233" x2="412" y2="233" stroke="#8A8A93" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="370" y="224" font-size="12" text-anchor="middle" style="fill:var(--muted)">有冲突</text>
+        <line x1="420" y1="257" x2="328" y2="257" stroke="#8A8A93" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="370" y="276" font-size="12" text-anchor="middle" style="fill:var(--muted)">处理完再合并</text>
+
+        <!-- 节点 -->
+        <rect x="120" y="20" width="200" height="60" rx="8" style="fill:var(--bg);stroke:var(--border)" stroke-width="1"/>
+        <text x="220" y="46" font-size="14" font-weight="600" text-anchor="middle" style="fill:var(--text)">上传并预检</text>
+        <text x="220" y="64" font-size="12" text-anchor="middle" style="fill:var(--muted)">三种结论</text>
+
+        <rect x="120" y="120" width="200" height="60" rx="8" style="fill:var(--bg);stroke:var(--border)" stroke-width="1"/>
+        <text x="220" y="146" font-size="14" font-weight="600" text-anchor="middle" style="fill:var(--text)">提交（仅记录）</text>
+        <text x="220" y="164" font-size="12" text-anchor="middle" style="fill:var(--muted)">不生成新版本</text>
+
+        <rect x="120" y="220" width="200" height="70" rx="8" style="fill:var(--accent-soft);stroke:var(--accent)" stroke-width="1.5"/>
+        <text x="220" y="248" font-size="14" font-weight="600" text-anchor="middle" style="fill:var(--accent)">管理员手动合并</text>
+        <text x="220" y="268" font-size="12" text-anchor="middle" style="fill:var(--muted)">全部交齐后执行</text>
+
+        <rect x="120" y="330" width="200" height="60" rx="8" style="fill:var(--bg);stroke:var(--border)" stroke-width="1"/>
+        <text x="220" y="356" font-size="14" font-weight="600" text-anchor="middle" style="fill:var(--text)">生成新版本</text>
+        <text x="220" y="374" font-size="12" text-anchor="middle" style="fill:var(--muted)">通知全员</text>
+
+        <rect x="420" y="220" width="180" height="70" rx="8" style="fill:var(--bg);stroke:var(--border)" stroke-width="1"/>
+        <text x="510" y="248" font-size="14" font-weight="600" text-anchor="middle" style="fill:var(--text)">冲突：人工处理</text>
+        <text x="510" y="268" font-size="12" text-anchor="middle" style="fill:var(--muted)">协商或指定</text>
+      </svg>
+      <figcaption>提交只记录，管理员手动合并才生成新版本；有冲突必须人工处理后重跑。</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>细节</h2>
+
+    <p class="table-title">页面清单：9 个页面/弹窗 + 1 个客户端触点</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>页面 / 弹窗</th><th>实现要点</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>协同文档列表</td><td>顶部一级入口；7 列：文档名、项目、专业进度、当前版本、最近合并、状态、操作；搜索输入即筛；行内「提交本专业」按当前用户专业预选</td></tr>
+          <tr><td>新建协同文档</td><td>四步向导：上传模板 → 确认结构 → 分配归属 → 发布；发布后不可逆，成功提示「已发布为第1版」；识别方式三种：标题样式、自动编号、按内容推断，推断行标黄待确认；整篇无标题层级时不强行解析，提示先整理标题后重传</td></tr>
+          <tr><td>协同文档详情</td><td>左侧约 320px 章节树；右侧提交卡片、预检结论条、最近 10 条时间线；无提交时改为三步引导区</td></tr>
+          <tr><td>章节与归属</td><td>与向导第三步同构；模板结构有增减时，顶部黄条列差异，逐个确认前不能保存</td></tr>
+          <tr><td>提交本专业</td><td>三步弹窗，宽约 720；一次只收一个文件、只选一个专业；同一账号可对不同专业分别提交；越界改动（改了不属于本专业的章节）只提示「不会被采用」；基底（提交时依据的版本）过期时结构未变可继续，结构已变必须重新下载基底并阻断</td></tr>
+          <tr><td>执行合并</td><td>弹窗宽约 640；显示参与专业、基底版本、章节来源预览；可最小化，不可取消</td></tr>
+          <tr><td>冲突处理</td><td>独立页，双栏只显示不同段落，标段落序号；超过 20 行折叠；处理意见必填且不少于 10 字</td></tr>
+          <tr><td>合并历史</td><td>版本列表、与上一版对比、回滚；回滚仅管理员可见，生成新版本，历史版本全部保留</td></tr>
+          <tr><td>回滚确认</td><td>危险样式按钮，二次确认并填写原因</td></tr>
+          <tr><td>客户端触点</td><td>只保留消息通知和文件徽标；通知点击后提示「该操作需在网页端完成」并跳转，文件徽标 hover 提示在浏览器中打开</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="table-title">状态 × 角色：按钮能不能点，看这张表</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>状态（颜色）</th><th>编写人可做</th><th>管理员可做</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>待提交（灰）</td><td>下载模板、提交本专业</td><td>编辑归属、下载、归档</td></tr>
+          <tr><td>部分提交（蓝）</td><td>下载最新版、提交本专业、撤回自己的提交</td><td>编辑归属、执行合并（须确认缺人）、查看提交件</td></tr>
+          <tr><td>待合并（橙）</td><td>查看提交、撤回自己的提交</td><td>执行合并、编辑归属</td></tr>
+          <tr><td>有冲突（红）</td><td>查看冲突、重新提交</td><td>处理冲突、指定采用、编辑归属</td></tr>
+          <tr><td>合并中（橙 + 转圈）</td><td>仅查看</td><td>仅查看，禁止重复触发</td></tr>
+          <tr><td>已归档（绿）</td><td>仅查看与下载</td><td>查看与下载，可取消归档</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p class="table-title">硬指标：照抄，不要自己改</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>项目</th><th>数值 / 规则</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>最低适配</td><td>1366×768；内容区最小宽度 1120；窄屏章节树折叠为抽屉</td></tr>
+          <tr><td>模板文件</td><td>仅 docx；单文件不超过 50MB；含宏文件直接拒绝</td></tr>
+          <tr><td>布局宽度</td><td>章节树约 320；提交弹窗约 720；合并弹窗约 640</td></tr>
+          <tr><td>预检等待</td><td>超过 5 秒提示「文档较大，正在处理」</td></tr>
+          <tr><td>操作反馈</td><td>任何超过 3 秒的操作必须有明确反馈</td></tr>
+          <tr><td>加载态</td><td>骨架屏超过 2 秒补「正在解析文档结构」</td></tr>
+          <tr><td>合并时长</td><td>十几秒到一分钟；超过一分钟提示「合并仍在进行，可先关闭此页面」</td></tr>
+          <tr><td>预检阻断</td><td>只有三类：结构不匹配、文件格式不正确、章节缺失或新增；不提供「强制提交」</td></tr>
+          <tr><td>冲突处理</td><td>差异超过 20 行折叠；处理意见不少于 10 字；未处理完「重新合并」置灰</td></tr>
+          <tr><td>并发合并</td><td>他人正在合并时按钮禁用，提示「他正在合并，请稍后」</td></tr>
+          <tr><td>通知事件</td><td>4 类：提交成功→管理员；合并完成→全员；冲突退回→涉及专业；越界改动→提交人；走现有消息模块</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>风险与坑</h2>
+    <ul class="risks">
+      <li class="risk">
+        <p class="risk-title">用户以为「上传即生效」</p>
+        <p class="risk-body">触发条件：提交完就等别人看到新内容。应对：<b>提交成功文案固定为「…合并后生效」</b>，详情页版本徽标和状态常驻可见。</p>
+      </li>
+      <li class="risk">
+        <p class="risk-title">合并中被重复触发</p>
+        <p class="risk-body">触发条件：多人同时点合并，或合并中重复点击。应对：<b>按钮组整体禁用</b>并提示「正在合并中，完成后会通知你」；后台继续，失败整次重跑。</p>
+      </li>
+      <li class="risk">
+        <p class="risk-title">只说失败，不说怎么办</p>
+        <p class="risk-body">触发条件：结构不匹配、冲突、预检阻断。应对：每条阻断给出<b>章节、原因、下一步</b>；禁用按钮 hover 说明缺什么，禁止隐藏。</p>
+      </li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>原文未说明</h2>
+    <ul class="open">
+      <li>提交后是否自动触发合并 <span>— 原文建议保持手动；决定「待合并」状态是否保留</span></li>
+      <li>是否允许管理员强制采用某一方 <span>— 原文建议允许，但必须填理由并留痕</span></li>
+      <li>差异摘要的粒度 <span>— 原文建议先做段落级，不做字符级</span></li>
+      <li>冲突通知是否推给双方 <span>— 原文建议推送双方，并附冲突章节直达链接</span></li>
+      <li>是否与审批流程联动 <span>— 本期原文建议不联动，只留接口</span></li>
+      <li>移动端是否需要 <span>— 本期不做，只保留消息提醒</span></li>
+      <li>撤回提交的时间窗 <span>— 原文建议合并开始前均可撤回</span></li>
+      <li>v1.4 版本归属 <span>— 原文标注「待与正式版本计划对齐」</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>溯源</h2>
+    <ul class="anchors">
+      <li id="a1">§1.3 载体定位：「本功能以网页端为唯一完整入口，默认上传模式……桌面客户端只保留消息通知与跳转两个触点。」</li>
+      <li id="a2">§2.1 一次操作只承诺一个结果：「用户点提交，就只承诺‘提交已记录’，不承诺‘文档已更新’。点合并，才承诺‘生成新版本’。」；§8 提交成功文案：「提交成功，已记录为电气专业第 2 次提交。合并后生效。」</li>
+      <li id="a3">§2.3 不做自动合并：「冲突一律退回人工，界面不提供‘智能合并’按钮。」；§5.7 空态：「同一章节在本次合并中有两份不同提交时才会产生冲突，同一专业的多次提交取最新，不算冲突。」</li>
+      <li id="a4">§4.4 异步与等待：「合并是后台任务，可能持续十几秒到一分钟……用户可离开页面，完成后通过站内消息与列表状态更新告知。」</li>
+      <li id="a5">§5.6 执行中/失败：「不允许取消，理由是一半中断会产生半成品」；「重试为整次重跑，不从中断处续做，避免状态不一致。」</li>
+      <li id="a6">§5.5 提交本专业：预检三态（通过/提示/阻断）；阻断「逐条列出对不上的标题，提供『重新选择文件』；不提供『强制提交』。」</li>
+      <li id="a7">§7 状态矩阵：6 种状态 × 编写人/管理员可执行操作。</li>
+      <li id="a8">§8 关键文案：「以下文案可直接进开发，写死在文案表里，不要各处自行措辞。」共 10 条。</li>
+      <li id="a9">§3 信息架构与页面清单：一级/二级/三级页面与 3 个弹窗，另加客户端触点。</li>
+      <li id="a9b">§9 异常与边界交互：9 类场景的界面表现与用户可做的事。</li>
+      <li id="a10">§10 待确认的交互细节：7 个问题及原文建议。</li>
+    </ul>
+  </section>
+
+  <footer>
+    由 say-it-plain 生成 · 原文约 8445 字，本页正文约 960 字 · 如与原文冲突，以原文为准
+  </footer>
+
+</main>
+</body>
+</html>

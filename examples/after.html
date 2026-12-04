@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>测试环境账号迁移 · 人话版</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #FFFFFF;
+    --surface: #F7F7F8;
+    --text: #17181A;
+    --muted: #5B5F66;
+    --border: #E4E5E8;
+    --accent: #0B7A4B;
+    --accent-soft: #E8F7EF;
+    --warn: #9A5B00;
+    --warn-soft: #FDF3E3;
+    --danger: #B3261E;
+    --danger-soft: #FCEDEC;
+    --radius: 10px;
+    --font: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    --mono: "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #141517;
+      --surface: #1C1E21;
+      --text: #E8E8EA;
+      --muted: #A0A4AB;
+      --border: #2E3136;
+      --accent: #4ADE96;
+      --accent-soft: #123326;
+      --warn: #F0B35E;
+      --warn-soft: #33260F;
+      --danger: #F2857D;
+      --danger-soft: #351714;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 15px/1.7 var(--font);
+  }
+  .page { max-width: 860px; margin: 0 auto; padding: 48px 24px 72px; }
+
+  /* ---------- 头部 ---------- */
+  .kicker {
+    font-size: 12px;
+    letter-spacing: .08em;
+    color: var(--accent);
+    margin: 0 0 10px;
+  }
+  h1 { font-size: 28px; line-height: 1.3; margin: 0 0 14px; letter-spacing: -.01em; }
+  .lede {
+    font-size: 17px;
+    line-height: 1.6;
+    margin: 0 0 16px;
+    padding-left: 14px;
+    border-left: 3px solid var(--accent);
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 12px;
+    color: var(--muted);
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* ---------- 区块 ---------- */
+  section { margin-top: 40px; }
+  h2 {
+    font-size: 18px;
+    line-height: 1.4;
+    margin: 0 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  h2::before {
+    content: "";
+    width: 4px;
+    height: 16px;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+  .section-note { font-size: 13px; color: var(--muted); margin: -8px 0 14px; }
+
+  /* ---------- 你要做什么 ---------- */
+  .actions { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .action {
+    display: grid;
+    grid-template-columns: 32px 1fr;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .action-num {
+    width: 28px; height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  @media (prefers-color-scheme: dark) { .action-num { color: #0C2318; } }
+  .action-do { font-weight: 600; margin: 0 0 3px; }
+  .action-done { font-size: 13px; color: var(--muted); margin: 0; }
+  .action-done b { color: var(--text); font-weight: 500; }
+
+  /* ---------- 结论卡片 ---------- */
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .card {
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .card .claim { font-weight: 600; margin: 0 0 4px; }
+  .card .why { font-size: 13px; color: var(--muted); margin: 0; }
+  .ref {
+    font-size: 12px;
+    color: var(--accent);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .ref:hover { text-decoration: underline; }
+
+  /* ---------- 图 ---------- */
+  figure {
+    margin: 0;
+    padding: 20px 20px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption {
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ---------- 表格 ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 500; }
+  tr:last-child td { border-bottom: 0; }
+  code {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: var(--surface);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; }
+
+  /* ---------- 风险 ---------- */
+  .risks { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .risk {
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    background: var(--warn-soft);
+    border: 1px solid color-mix(in srgb, var(--warn) 35%, transparent);
+  }
+  .risk-title { font-weight: 600; margin: 0 0 2px; }
+  .risk-body { font-size: 13px; color: var(--muted); margin: 0; }
+  .risk-body b { color: var(--text); font-weight: 500; }
+
+  /* ---------- 未说明 ---------- */
+  .open { margin: 0; padding-left: 20px; }
+  .open li { margin-bottom: 6px; }
+  .open li span { color: var(--muted); font-size: 13px; }
+
+  /* ---------- 溯源 ---------- */
+  .anchors { font-size: 12px; color: var(--muted); margin: 0; padding-left: 18px; }
+  .anchors li { margin-bottom: 4px; }
+  .anchors li:target { color: var(--accent); }
+
+  footer {
+    margin-top: 56px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  /* ---------- 移动端 ---------- */
+  @media (max-width: 640px) {
+    .page { padding: 32px 16px 56px; }
+    h1 { font-size: 23px; }
+    .lede { font-size: 16px; }
+    .cards { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- 打印 ---------- */
+  @media print {
+    :root { --bg: #fff; --surface: #fff; --text: #000; --muted: #444; --border: #ccc; }
+    body { font-size: 12pt; }
+    .page { max-width: none; padding: 0; }
+    section, .action, .card, figure, .risk, tr { page-break-inside: avoid; }
+    .ref { color: #000; }
+    .no-print { display: none; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+
+  <!-- ============ 头部 ============ -->
+  <header>
+    <p class="kicker">人话版 · 给执行者</p>
+    <h1>测试环境账号迁移</h1>
+    <p class="lede">12 月 15 日 22:00 起统一换账号体系：个人账号自动迁移；9 个服务账号必须人工登记，否则 12 月 18 日起调用全部返回 401。</p>
+    <div class="meta">
+      <span>预计阅读 3 分钟</span>
+      <span>原文：测试环境身份认证升级说明 v1.2</span>
+      <span>整理于 2026-12-04</span>
+    </div>
+  </header>
+
+  <!-- ============ 你要做什么 ============ -->
+  <!--
+    最多 3 条，按执行顺序；每条必须有完成标准。
+          <li class="action">
+        <span class="action-num">1</span>
+        <div>
+          <p class="action-do">确认你负责的服务里有没有服务账号</p>
+          <p class="action-done">完成标准：12 月 14 日前把名单交给组长；没有就回复「无」。 <a class="ref" href="#a1">§3 实施安排</a></p>
+        </div>
+      </li>
+      <li class="action">
+        <span class="action-num">2</span>
+        <div>
+          <p class="action-do">迁移后重新登录，并绑定 MFA</p>
+          <p class="action-done">完成标准：12 月 15 日 22:00 之后能正常访问 test-* 服务，且身份验证器里已出现公司账号。 <a class="ref" href="#a2">§3 实施安排</a></p>
+        </div>
+      </li>
+      <li class="action">
+        <span class="action-num">3</span>
+        <div>
+          <p class="action-do">给服务账号做人工登记</p>
+          <p class="action-done">完成标准：12 月 17 日 18:00 前在权限平台提交，收到登记成功回执。 <a class="ref" href="#a3">§3 实施安排</a></p>
+        </div>
+      </li> 里每一项的结构：
+    <li class="action">
+      <span class="action-num">1</span>
+      <div>
+        <p class="action-do">动作</p>
+        <p class="action-done">完成标准：…… <a class="ref" href="#a1">§3</a></p>
+      </div>
+    </li>
+  -->
+  <section>
+    <h2>你要做什么</h2>
+    <ol class="actions">
+      <li class="action">
+        <span class="action-num">1</span>
+        <div>
+          <p class="action-do">确认你负责的服务里有没有服务账号</p>
+          <p class="action-done">完成标准：12 月 14 日前把名单交给组长；没有就回复「无」。 <a class="ref" href="#a1">§3 实施安排</a></p>
+        </div>
+      </li>
+      <li class="action">
+        <span class="action-num">2</span>
+        <div>
+          <p class="action-do">迁移后重新登录，并绑定 MFA</p>
+          <p class="action-done">完成标准：12 月 15 日 22:00 之后能正常访问 test-* 服务，且身份验证器里已出现公司账号。 <a class="ref" href="#a2">§3 实施安排</a></p>
+        </div>
+      </li>
+      <li class="action">
+        <span class="action-num">3</span>
+        <div>
+          <p class="action-do">给服务账号做人工登记</p>
+          <p class="action-done">完成标准：12 月 17 日 18:00 前在权限平台提交，收到登记成功回执。 <a class="ref" href="#a3">§3 实施安排</a></p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ============ 关键结论 ============ -->
+  <!--
+    最多 5 条；claim 一句结论，why 一句理由。
+          <article class="card">
+        <p class="claim">生产环境不受影响。</p>
+        <p class="why">本次只动 test- 前缀的 17 个测试服务。 <a class="ref" href="#a1">§2</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">个人账号不用管。</p>
+        <p class="why">系统会自动迁移，你只需要重新登录。 <a class="ref" href="#a2">§3</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">9 个服务账号必须人工登记。</p>
+        <p class="why">它们不走交互式登录，无法自动迁移。 <a class="ref" href="#a3">§3</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">漏登记会直接报错。</p>
+        <p class="why">12 月 18 日起，未登记的服务账号调用一律返回 401。 <a class="ref" href="#a3">§3</a></p>
+      </article> 里每一项的结构：
+    <article class="card">
+      <p class="claim">结论</p>
+      <p class="why">理由 <a class="ref" href="#a2">§2</a></p>
+    </article>
+  -->
+  <section>
+    <h2>关键结论</h2>
+    <div class="cards">
+      <article class="card">
+        <p class="claim">生产环境不受影响。</p>
+        <p class="why">本次只动 test- 前缀的 17 个测试服务。 <a class="ref" href="#a1">§2</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">个人账号不用管。</p>
+        <p class="why">系统会自动迁移，你只需要重新登录。 <a class="ref" href="#a2">§3</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">9 个服务账号必须人工登记。</p>
+        <p class="why">它们不走交互式登录，无法自动迁移。 <a class="ref" href="#a3">§3</a></p>
+      </article>
+      <article class="card">
+        <p class="claim">漏登记会直接报错。</p>
+        <p class="why">12 月 18 日起，未登记的服务账号调用一律返回 401。 <a class="ref" href="#a3">§3</a></p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ============ 关系图 ============ -->
+  <!-- 1 张，≤5 节点，图题是结论；不需要图就整块删除。 -->
+  <section>
+    <h2>一张图看懂</h2>
+    <figure>
+      <svg viewBox="0 0 720 136" role="img" aria-label="测试环境账号迁移流程">
+        <style>
+          .n { fill: var(--surface); stroke: var(--border); }
+          .n-focus { fill: var(--accent-soft); stroke: var(--accent); }
+          .t { fill: var(--text); font-family: var(--font); font-size: 14px; font-weight: 500; }
+          .s { fill: var(--muted); font-family: var(--font); font-size: 12px; }
+          .t-focus { fill: var(--accent); }
+          .a { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+          .mk { fill: var(--muted); }
+        </style>
+        <defs>
+          <marker id="arw-ex" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+            <path class="mk" d="M1 1 L7 4 L1 7 Z"></path>
+          </marker>
+        </defs>
+        <rect class="n" x="20" y="16" width="140" height="96" rx="8"></rect>
+        <text class="t" x="90" y="58" text-anchor="middle">12/15 22:00</text>
+        <text class="s" x="90" y="82" text-anchor="middle">开始切换</text>
+
+        <rect class="n" x="200" y="16" width="140" height="96" rx="8"></rect>
+        <text class="t" x="270" y="58" text-anchor="middle">普通账号</text>
+        <text class="s" x="270" y="82" text-anchor="middle">自动迁移</text>
+
+        <rect class="n-focus" x="380" y="16" width="140" height="96" rx="8"></rect>
+        <text class="t t-focus" x="450" y="58" text-anchor="middle">服务账号</text>
+        <text class="s t-focus" x="450" y="82" text-anchor="middle">人工登记</text>
+
+        <rect class="n" x="560" y="16" width="140" height="96" rx="8"></rect>
+        <text class="t" x="630" y="58" text-anchor="middle">12/18 起</text>
+        <text class="s" x="630" y="82" text-anchor="middle">未登记返回 401</text>
+
+        <path class="a" d="M162 64 L196 64" marker-end="url(#arw-ex)"></path>
+        <path class="a" d="M342 64 L376 64" marker-end="url(#arw-ex)"></path>
+        <path class="a" d="M522 64 L556 64" marker-end="url(#arw-ex)"></path>
+      </svg>
+      <figcaption>自动迁移只覆盖普通账号；服务账号漏登记，12 月 18 日起直接 401</figcaption>
+    </figure>
+  </section>
+
+  <!-- ============ 细节 ============ -->
+  <!--
+    参数、步骤、边界条件放表格；没有就整块删除。
+    <th>对象</th><th>是否自动迁移</th><th>你要做什么</th> 填表头单元格 <th>…</th>
+              <tr><td>个人账号（test-* 服务）</td><td>是</td><td>迁移后重新登录，绑定 MFA</td></tr>
+          <tr><td>服务账号（9 个）</td><td>否</td><td>12/17 18:00 前在权限平台登记</td></tr>
+          <tr><td>生产环境</td><td>不受影响</td><td>无需操作</td></tr> 填数据行 <tr><td>…</td></tr>
+  -->
+  <section>
+    <h2>细节</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>对象</th><th>是否自动迁移</th><th>你要做什么</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>个人账号（test-* 服务）</td><td>是</td><td>迁移后重新登录，绑定 MFA</td></tr>
+          <tr><td>服务账号（9 个）</td><td>否</td><td>12/17 18:00 前在权限平台登记</td></tr>
+          <tr><td>生产环境</td><td>不受影响</td><td>无需操作</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============ 风险与坑 ============ -->
+  <!--
+    最多 3 条；写清触发条件和应对。
+          <li class="risk">
+        <p class="risk-title">服务账号漏登记</p>
+        <p class="risk-body">触发条件：12 月 18 日之后调用　应对：<b>提前按名单逐个核对，登记后保存回执</b></p>
+      </li>
+      <li class="risk">
+        <p class="risk-title">窗口期内旧令牌失效</p>
+        <p class="risk-body">触发条件：22:00–02:00 跑批量或定时任务　应对：<b>把跑批时间挪出窗口，或等切换完成后再跑</b></p>
+      </li>
+      <li class="risk">
+        <p class="risk-title">没提前装验证器</p>
+        <p class="risk-body">触发条件：首次登录时　应对：<b>现在就装好公司身份验证器，别等登录时再找</b></p>
+      </li> 里每一项的结构：
+    <li class="risk">
+      <p class="risk-title">风险</p>
+      <p class="risk-body">触发条件：……　应对：<b>……</b></p>
+    </li>
+  -->
+  <section>
+    <h2>风险与坑</h2>
+    <ul class="risks">
+      <li class="risk">
+        <p class="risk-title">服务账号漏登记</p>
+        <p class="risk-body">触发条件：12 月 18 日之后调用　应对：<b>提前按名单逐个核对，登记后保存回执</b></p>
+      </li>
+      <li class="risk">
+        <p class="risk-title">窗口期内旧令牌失效</p>
+        <p class="risk-body">触发条件：22:00–02:00 跑批量或定时任务　应对：<b>把跑批时间挪出窗口，或等切换完成后再跑</b></p>
+      </li>
+      <li class="risk">
+        <p class="risk-title">没提前装验证器</p>
+        <p class="risk-body">触发条件：首次登录时　应对：<b>现在就装好公司身份验证器，别等登录时再找</b></p>
+      </li>
+    </ul>
+  </section>
+
+  <!-- ============ 原文未说明 ============ -->
+  <!--
+    影响执行但原文没给的信息；没有就整块删除。
+          <li>回滚后是否要重新登记服务账号？ <span>— 原文只说 02:00 前可回滚，没写回滚后的数据状态</span></li>
+      <li>9 个服务账号的完整名单在哪里？ <span>— 原文只给了数量，没给清单，无法核对</span></li> 里每一项的结构：
+    <li>问题 <span>— 为什么重要</span></li>
+  -->
+  <section>
+    <h2>原文未说明</h2>
+    <ul class="open">
+      <li>回滚后是否要重新登记服务账号？ <span>— 原文只说 02:00 前可回滚，没写回滚后的数据状态</span></li>
+      <li>9 个服务账号的完整名单在哪里？ <span>— 原文只给了数量，没给清单，无法核对</span></li>
+    </ul>
+  </section>
+
+  <!-- ============ 溯源 ============ -->
+  <!--
+          <li id="a1">§2 实施范围：覆盖测试环境中以 test- 为前缀命名的全部 17 个服务，生产环境不在本次实施范围内。</li>
+      <li id="a2">§3 实施安排：对于个人账号，系统将自动完成迁移；首次登录需完成 MFA 绑定。</li>
+      <li id="a3">§3 实施安排：服务账号（预计 9 个）需于 12 月 17 日 18:00 前完成人工登记；12 月 18 日起未登记调用返回 401。</li> 里每一项的结构：
+    <li id="a1">§3 实施安排：原文摘录……</li>
+  -->
+  <section>
+    <h2>溯源</h2>
+    <ul class="anchors">
+      <li id="a1">§2 实施范围：覆盖测试环境中以 test- 为前缀命名的全部 17 个服务，生产环境不在本次实施范围内。</li>
+      <li id="a2">§3 实施安排：对于个人账号，系统将自动完成迁移；首次登录需完成 MFA 绑定。</li>
+      <li id="a3">§3 实施安排：服务账号（预计 9 个）需于 12 月 17 日 18:00 前完成人工登记；12 月 18 日起未登记调用返回 401。</li>
+    </ul>
+  </section>
+
+  <footer>
+    由 say-it-plain 生成 · 原文约 858 字，本页正文约 526 字 · 如与原文冲突，以原文为准
+  </footer>
+
+</main>
+</body>
+</html>
