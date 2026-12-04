@@ -1,0 +1,7 @@
+# 本地示例原文与生成产物，不入库
+ignore/
+
+# 工具缓存
+.DS_Store
+.screenshots/
+.trae-html-share-packages/
