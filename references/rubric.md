@@ -1,121 +1,15 @@
-# 自检评分卡
+# Fidelity and usability gates
 
-交付前逐项打分。每项 0 / 1 / 2 分，满分 24。
+Agent review, before rendering:
+1. Source coverage known; unread sections or scans disclosed.
+2. Every stated claim supported by its referenced text; inferences marked and supported; no invented facts or actions.
+3. Critical dates, numbers, units, names, negations, conditions, exceptions, uncertainty and obligations retained in appropriate layers.
+4. Gaps and contradictions explicit; no guesses presented as facts.
+5. Diagram edges, directions, branch conditions, quantities and comparison bases correct.
+6. Conclusion first; reader goal addressed; optional sections absent when unnecessary.
+7. Language clear and concise; protected wording preserved.
+8. HTML/Markdown useful, accessible, no broken evidence links; visually inspect if tools available.
 
-- **0** = 没做到
-- **1** = 部分做到，或需要读者自己补
-- **2** = 完全做到
+Gates 1–5 are fidelity red lines. Repair any violation; if after two iterations source ambiguity or semantic uncertainty remains, set audit.status=needs-review and describe the limitation. Structurally invalid models never render. Do not label a report verified merely because scripts passed. The deterministic validator checks structure, quote existence and references, not whether a paraphrase is true. No self-assigned percentage is a substitute for source comparison.
 
-**通过条件**：总分 ≥19，且 4 条红线全部 2 分。任何一条红线是 0 或 1，直接返工，不看总分。
-
----
-
-## 红线（必须满分）
-
-### R1 不新增事实 · 2 分
-
-逐条核对：正文每个判断能否在原文找到依据。
-
-- 2：全部可追溯
-- 1：有 1 处推断未标注
-- 0：出现原文没有的结论、数字或因果
-
-### R2 数字、专名、条件、例外零丢失 · 2 分
-
-- 2：原文所有数字、单位、阈值、专名、前提、例外均在成稿中
-- 1：缺 1 项，或单位/参照物丢失
-- 0：缺 2 项以上，或删掉了适用范围
-
-### R3 原文未说明的信息单独列出 · 2 分
-
-- 2：所有缺口进「原文未说明」，没有偷偷补全
-- 1：列了但混进正文
-- 0：把缺口写成了确定结论
-
-### R4 关键结论带锚点 · 2 分
-
-- 2：每条关键结论都能定位到原文位置
-- 1：一半以上有锚点
-- 0：没有锚点，或锚点对不上
-
----
-
-## 常规项
-
-### C1 一句话结论 · 2 分
-
-- 2：开头 1 句说清「这份文档要你干什么 / 结论是什么」
-- 1：有结论，但夹在背景里
-- 0：开头是背景、目录或客套话
-
-### C2 动作可执行 · 2 分
-
-- 2：≤3 个动作，每个有动词、有完成标准
-- 1：有动作，但没有完成标准
-- 0：只有原则和背景，读者不知道从哪下手
-
-### C3 结构符合契约 · 2 分
-
-顺序为：一句话结论 → 你要做什么 → 关键结论 → 关系图 → 细节 → 风险 → 未说明 → 溯源。
-
-- 2：完全符合，空区块已删除
-- 1：顺序局部错乱
-- 0：沿用原文目录
-
-### C4 人话十条落实 · 2 分
-
-抽查开头、中间、结尾各 1 段，对照 `plain-rules.md`。
-
-- 2：没有套话，句子短，术语有解释
-- 1：有 1–2 处套话或长句
-- 0：整体仍是原文腔
-
-### C5 段落与句子长度 · 2 分
-
-- 2：每段 ≤3 句，单句 ≤40 字
-- 1：偶尔超长
-- 0：大段密集文字
-
-### C6 图合规 · 2 分
-
-- 2：≤5 节点、一种关系、图题是结论、只有一个焦点、离线可渲染
-- 1：有一项不合规
-- 0：图只是文字装箱，或需要联网加载
-
-### C7 篇幅 · 2 分
-
-正文（动作 + 结论 + 风险 + 未说明）≤ max(原文 1/3, 600 字)，速览 ≤150 字。
-
-- 2：达标
-- 1：超出 20% 以内
-- 0：接近原文长度
-
-### C8 可用性 · 2 分
-
-- 2：离线打开正常，可打印 PDF，手机宽度不横向滚动
-- 1：有轻微排版问题
-- 0：样式丢失或内容溢出
-
----
-
-## 返工映射
-
-| 未达标项 | 回到哪一步 |
-|---|---|
-| R1 / R2 / R3 | Step 2 重建意义模型 |
-| R4 | 补锚点，回到 Step 2 |
-| C1 / C3 | Step 3 重排 |
-| C4 / C5 | Step 4 重写 |
-| C6 | Step 5 重画或删图 |
-| C7 | 按 `plain-rules.md` 第 10 条的删除顺序压缩 |
-| C8 | Step 7 检查模板 |
-
-## 交付时报告
-
-在回复里写一行：
-
-```
-自检：22/24，红线通过（R1–R4 满分）
-```
-
-未通过但已重做 2 轮的，写清剩余风险和原因。
+Evaluation methodology and acceptance targets: [evals/README.md](../evals/README.md).

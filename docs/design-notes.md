@@ -1,81 +1,23 @@
-# say-it-plain 设计与决策记录
+# Product decisions and roadmap
 
-> 记录 2026-12-03 至 2026-12-04 关于「说人话 skill」的讨论与落地决策。
+Mission: reduce human understanding cost. No AI authorship detection. Reader and Writer share a future semantic/evidence core; V0.1 implements Reader only.
 
-## 1. 起因
+## V0.1 — Skill first
+- Keep root SKILL.md so existing folder-style installation is straightforward; rename the skill and branding to speak-human.
+- Agent interprets available source → model v1 → fidelity review → local validation → self-contained HTML and Markdown.
+- General reader by default; adapt to operational, decision or educational material. Do not force action lists.
+- Three reading depths; preserve exact critical facts and explicit uncertainty. Diagrams optional, driven by source relations.
+- Node standard library only. No network at rendering time. No backend, API key, database or account.
+- Tests cover example reproducibility, validation, escaping, diagram cases and CLI overwrite protection.
 
-用户原话：
+## V0.2 — Quality engine
+Add reliable PDF/Word extraction adapters, richer evidence coverage and diagram layout validation, more reader profiles and real-world evaluations. Improve semantic verification; do not claim deterministic source quote matching proves meaning.
 
-> 「我发现现在很多人用 AI 写了一大串文档，然后丢给别人去理解，首先我很鄙视这种行为。现在我想通过技术手段去解决这个问题……发一个说人话的 skill，把拿到的这种文档，翻译成人话，同时配上适当的图进行解释。」
+## V1.0 — Reader application, then Writer
+Only after evidence of reader benefit, consider an interactive Web reader, original/explanation side-by-side, share and follow-up. Writer uses the shared model to flag unclear objectives, unsupported claims, missing criteria and unnecessary text before publication. No Writer functionality in V0.1.
 
-第二轮补充：
+## Product principles
+Human attention is more valuable than tokens. One sentence rather than a paragraph when enough. A useful diagram rather than unnecessary prose. Never invent what a source omitted. Measure reader comprehension, not word reduction.
 
-> 「主要输出到 html 或者文档里。」「当前主要面向执行者。」「单独建一个目录，可以和 auto-e2e 在一个目录下。」
-
-## 2. 调研结论
-
-| 来源 | 结论 |
-|---|---|
-| ISO 24495-1 平实语言标准 | 四条原则：相关、好找、好懂、可用。可直接转化为自检评分卡。 |
-| CLEF SimpleText / 文本简化研究 | 单次改写不稳定；多候选生成 + 打分选优更可靠；文档级要先规划再逐段简化。 |
-| ExpertEase 多智能体 | 专家 / 老师 / 学生三种角色互相挑错，能有效控制理解质量。 |
-| Napkin / Mermaid AI | 文本转图已成熟，但缺少语义骨架时容易生成装饰性图。 |
-| 双编码理论 | 图有效的前提是图文表达同一关系；图文重复会增加认知负荷。 |
-| AI 文档质量分析 | AI 输出同时存在「冗长」和「过度压缩」：废话多，关键限定条件被塞进长从句。 |
-
-**核心判断**：问题不是「文档太长」，而是「没有结论、没有结构、没有读者任务」。
-所以方案不是同义词替换器，而是编译器：**语义模型 → 重排 → 表达 → 配图 → 校验**。
-
-## 3. 方案
-
-```
-原文 → ① 意义模型(JSON) → ② 重排大纲 → ③ 人话正文 + 关系图 → ④ 保真校验
-```
-
-关键设计：
-
-1. **中间必须有意义模型**。不让模型直接写摘要，先拆成 actions / conclusions / steps / relations / risks / open_questions，每条带原文锚点。
-2. **图来自 relations 字段**。拆不出关系就不画图，避免「文字装箱」。
-3. **三道保真门**：无新增事实、数字与条件零丢失、原文缺口单列。
-4. **面向执行者**：先给动作和完成标准，再给结论和背景。
-
-## 4. 已确定决策
-
-| 决策 | 选择 | 理由 |
-|---|---|---|
-| 默认输出格式 | 自包含单页 HTML | 可离线打开、可打印 PDF、可配内联 SVG；需要 Word 时再转换 |
-| 默认读者 | 执行者 | 需要「做什么、按什么顺序、做到什么算完成」 |
-| 篇幅标准 | 正文 ≤ max(原文 1/3, 600 字) | 短文档按 1/3 会压缩到不可执行，设下限保证可用性 |
-| 图的数量 | 每页 ≤2 张，每张 ≤5 节点 | 保证一屏可读，一图只讲一个关系 |
-| 质量门槛 | 24 分制，≥19 分且 4 条红线满分 | 红线不通过直接返工，避免「看起来像人话但信息失真」 |
-| 目录位置 | 与 auto-e2e 同级 | 便于作为独立 skill 仓库维护 |
-
-## 5. 产出物
-
-```
-say-it-plain/
-├── SKILL.md                   # 流程、规则、输出契约、反模式
-├── references/
-│   ├── plain-rules.md         # 人话十条（含反例/正例）
-│   ├── diagram-map.md         # 图型决策表 + SVG 规范
-│   └── rubric.md              # 12 项评分卡（4 红线 + 8 常规）
-├── templates/
-│   └── report.html            # 单页 HTML 模板（暗色/打印/移动端适配）
-├── examples/
-│   ├── before.md              # 输入样例：典型 AI 长文
-│   └── after.html             # 输出样例：人话版
-└── docs/
-    └── design-notes.md        # 本文件
-```
-
-## 6. 验收记录
-
-- `examples/after.html` 已在浏览器中验证：标题、3 个动作、4 张结论卡、4 节点流程图均正常渲染。
-- 1280px / 390px 宽度下无横向滚动、无文字重叠，控制台无报错。
-- 样例原文约 858 字，正文约 526 字，符合篇幅规则。
-
-## 7. 后续可迭代
-
-- 增加 Word / 飞书文档输出适配
-- 增加「多文档合并」模式（同一主题的多份文档合成一页）
-- 用真实文档做 A/B：阅读耗时 + 复述准确率，校准 rubric 权重
+## Acceptance
+Use the evaluation plan. Targets are hypotheses, not measured outcomes. Keep a clear distinction between structural tests and human comprehension/fidelity.

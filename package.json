@@ -1,0 +1,13 @@
+{
+  "name": "speak-human",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "example": "node scripts/render.mjs examples/model.json --source examples/before.md --out .example-output"
+  }
+}
