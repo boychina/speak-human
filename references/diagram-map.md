@@ -17,3 +17,5 @@ One figure explains one idea; maximum two. Use 2–5 nodes, concise labels, read
 Use the model contract to make each node, edge, item and row traceable. HTML renders safe inline SVG or tables, no CDN; Markdown renders Mermaid for graph types, tables for comparison and values. The accessible text alternative preserves relation labels and evidence even if the graphic cannot render. Graphs use grid positions; inspect crossing arrows, cramped labels and small-screen readability. If a graph is crowded, simplify, split or use a table. Never use untrusted raw SVG/HTML supplied by the document.
 
 Before delivery, compare the graphic to the original source, not just the text summary. If the diagram does not improve comprehension, omit it.
+
+Prefer one compact diagram. Do not repeat every arrow in visible prose; text alternatives are collapsed in HTML and moved to evidence.md for Markdown. Keep important branch conditions visible and check label readability. Crop empty leading grid rows/columns; use short labels. Decision lists are not decorative figures.

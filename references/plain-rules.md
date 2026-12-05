@@ -14,3 +14,7 @@ Examples:
 - “建议备份配置” → “建议先备份配置”，not “必须备份到 backup/” if no path is given.
 - “全面赋能业务” → “原文没有说明具体做法”，if the rest of the source does not specify one.
 - “A 和 B 分别处理” → show parallel branches; never imply A happens before B.
+
+- One idea appears once in the main report. A process diagram replaces the prose walkthrough. Keep critical supporting detail in the appendix, not repeated across levels.
+- Avoid chatty explanations such as 'this document just does one thing'; say the thing directly. Prefer short titles and concrete nouns.
+- Apply the reading budgets before rendering; only keep questions that change a decision or action.
