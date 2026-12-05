@@ -11,3 +11,5 @@ Ask only applicable questions:
 - Would a reader make a different decision if a missing condition were known?
 
 Keep source gaps in questions, including why they matter and evidence for the relevant context. Do not manufacture gaps in short informational texts just to fill a section. No numeric quality score is required. A document full of slogans may honestly have no actionable information.
+
+For clarification documents, honor the author's explicit list and priority of open decisions. An assertion in an earlier chapter is not a confirmed rule if a later decision table marks it pending. Surface contradictions in scope, status, schedule or permissions before proposing additional gaps. Do not invent meeting duration, deadlines or alternative latency when the source already gives an acceptance requirement. Cite both conflicting passages. Keep lower-priority source decisions in the appendix, not omitted or replaced by speculative questions.

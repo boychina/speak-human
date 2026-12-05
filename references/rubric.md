@@ -13,3 +13,5 @@ Agent review, before rendering:
 Gates 1–5 are fidelity red lines. Repair any violation; if after two iterations source ambiguity or semantic uncertainty remains, set audit.status=needs-review and describe the limitation. Structurally invalid models never render. Do not label a report verified merely because scripts passed. The deterministic validator checks structure, quote existence and references, not whether a paraphrase is true. No self-assigned percentage is a substitute for source comparison.
 
 Evaluation methodology and acceptance targets: [evals/README.md](../evals/README.md).
+
+Brevity gate: pass reading-budget.md and the renderer; no visible semantic duplicates, no unnecessary headings, no visible quote dump. Critical scope, obligations and pending decisions must survive; appendix is not a license to bury a critical blocker. Report measured counts, never pretend they measure actual comprehension.

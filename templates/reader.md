@@ -1,14 +1,15 @@
-# [Document, in plain language]
+# [Short title]
 
-## 30 seconds
-[One sentence with source reference; 3–5 key points if necessary.]
+[One-sentence answer]
 
-## 3 minutes
-[Explain how/why, choose a meaningful visual if useful. Only include supported actions and risks.]
-[What the source does not explain, if relevant.]
+[Up to 3 distinct key points; skip if not needed.]
 
-## Details on demand
-[Constraints, exceptions, exact protected wording, evidence with document location.]
-[Disclose partial source or unverified checks.]
+[One useful diagram or short table. Do not restate it.]
 
-Omit empty headings. For file output use the renderer, not raw HTML interpolation. For chat-only output cite human-readable source locations.
+[Blocking decisions or next actions only if relevant. Mark proposals and unresolved conflicts.]
+
+[Only additional consequential risks/gaps, not generic speculative questions.]
+
+[Optional appendix: source, exact conditions, lower-priority decisions and evidence.]
+
+Default brief limits: Chinese 150 quick / 600 main; English 65 / 260 words. Do not force headings or duplicate ideas. If files are available, use the validated renderer. If inline only, use compact source locations and disclose checks not run.
