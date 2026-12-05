@@ -109,7 +109,7 @@ function svgDiagram(d,index){
 
 function readerLabels(m){
  const l=labels(m.language),en=m.language==="en";
- return {...l,decision:en?"Decisions to make":"待拍板",other:en?"Other decisions":"其他待定事项",proposal:en?"Source proposal (not decided)":"原文建议（未定）",owner:en?"Decision owner":"拍板人",fallback:en?"Diagram text and sources":"图解文字与依据",appendix:en?"Details, evidence and review notes":"细节、依据与自检",more:en?"Open appendix":"查看附录",detailed:en?"Detailed reading":"详细模式",sourceRef:en?"Sources":"依据"};
+ return {...l,...(m.mode==="detailed"?{quick:en?"Overview":"速览",understand:en?"Main explanation":"核心解读"}:{}),decision:en?"Decisions to make":"待拍板",other:en?"Other decisions":"其他待定事项",proposal:en?"Source proposal (not decided)":"原文建议（未定）",owner:en?"Decision owner":"拍板人",fallback:en?"Diagram text and sources":"图解文字与依据",appendix:en?"Details, evidence and review notes":"细节、依据与自检",more:en?"Open appendix":"查看附录",detailed:en?"Detailed reading":"详细模式",sourceRef:en?"Sources":"依据"};
 }
 
 function sourceRefs(m,html){
@@ -143,7 +143,7 @@ function renderMarkdown(m){
  const diagrams=m.diagrams.map(d=>{let out=`### ${e(d.title)} ${refs(d.refs)}\n\n`;
    if(d.type==="comparison")out+=`| ${d.columns.map(e).join(" | ")} | ${l.sourceRef} |\n| ${d.columns.map(()=>"---").join(" | ")} | --- |\n${d.rows.map(r=>`| ${r.cells.map(e).join(" | ")} | ${refs(r.refs)} |`).join("\n")}\n\n`;
    else if(d.type==="bars")out+=`| ${l.diagram} | ${e(d.unit)} | ${l.sourceRef} |\n| --- | ---: | --- |\n${d.items.map(n=>`| ${e(n.label)} | ${n.value} | ${refs(n.refs)} |`).join("\n")}\n\n`;
-   else {const ids=new Map(d.nodes.map((n,i)=>[n.id,`n${i}`]));out+="```mermaid\nflowchart "+(d.nodes.every(n=>n.col===d.nodes[0].col)?"TD":"TD")+"\n"+d.nodes.map(n=>`  ${ids.get(n.id)}["${mermaidLabel(n.label)}"]`).join("\n")+"\n"+d.edges.map(x=>`  ${ids.get(x.from)} -->${x.label?`|"${mermaidLabel(x.label)}"|`:""} ${ids.get(x.to)}`).join("\n")+"\n```\n\n"}
+   else {const ids=new Map(d.nodes.map((n,i)=>[n.id,`n${i}`]));out+="```mermaid\nflowchart TD\n"+d.nodes.map(n=>`  ${ids.get(n.id)}["${mermaidLabel(n.label)}"]`).join("\n")+"\n"+d.edges.map(x=>`  ${ids.get(x.from)} -->${x.label?`|"${mermaidLabel(x.label)}"|`:""} ${ids.get(x.to)}`).join("\n")+"\n```\n\n"}
    return out}).join("");
  const blocking=(m.decisions??[]).filter(d=>d.priority==="blocking");
  const decisions=blocking.length?`### ${l.decision}\n\n${blocking.map(d=>`- **${e(d.text)}**：${e(d.proposal)}（${e(d.owner)}；${l.proposal}） ${refs(d.refs)}`).join("\n")}\n\n`:"";
@@ -153,7 +153,7 @@ function renderMarkdown(m){
 function renderEvidence(m){
  const e=escapeMd,l=readerLabels(m),ns=new Map(m.anchors.map((a,i)=>[a.id,i+1])),refs=r=>r.map(id=>`[${ns.get(id)}](#src-${id})`).join("·"),other=(m.decisions??[]).filter(d=>d.priority==="other");
  const diagrams=m.diagrams.map(d=>{const nodes=new Map((d.nodes??[]).map(n=>[n.id,n]));return `### ${e(d.title)} ${refs(d.refs)}\n\n${(d.edges??[]).map(x=>`- ${e(nodes.get(x.from).label)} → ${e(nodes.get(x.to).label)}${x.label?`：${e(x.label)}`:""} ${refs(x.refs)}`).concat((d.nodes??[]).map(n=>`- ${e(n.label)} ${refs(n.refs)}`),(d.items??[]).map(n=>`- ${e(n.label)}: ${n.value} ${e(d.unit)} ${refs(n.refs)}`),(d.rows??[]).map(r=>`- ${r.cells.map(e).join(" / ")} ${refs(r.refs)}`)).join("\n")}\n\n`}).join("");
- return `# ${l.appendix}\n\n[${e(m.title)}](report.md)\n\n${m.details.length?`## ${l.details}\n\n${m.details.map(c=>`- ${c.kind==="inferred"?`**${l.inferred}**: `:""}${e(c.text)} ${refs(c.refs)}`).join("\n")}\n\n`:""}${other.length?`## ${l.other}\n\n${other.map(d=>`- ${e(d.text)}：${e(d.proposal)}（${e(d.owner)}；${l.proposal}） ${refs(d.refs)}`).join("\n")}\n\n`:""}${diagrams?`## ${l.fallback}\n\n${diagrams}`:""}## ${l.evidence}\n\n${m.anchors.map((a,i)=>`<a id="src-${a.id}"></a>\n- [${i+1}] ${e(a.location)} · ${l.line} ${a.startLine}–${a.endLine}: ${e(a.quote)}`).join("\n\n")}\n\n${m.audit.notes.length?`## ${l.audit}\n\n${m.audit.notes.map(n=>`- ${e(n)}`).join("\n")}\n\n`:""}${l.generated}\n`;
+ return `# ${l.appendix}\n\n${e(m.title)}\n\n${m.details.length?`## ${l.details}\n\n${m.details.map(c=>`- ${c.kind==="inferred"?`**${l.inferred}**: `:""}${e(c.text)} ${refs(c.refs)}`).join("\n")}\n\n`:""}${other.length?`## ${l.other}\n\n${other.map(d=>`- ${e(d.text)}：${e(d.proposal)}（${e(d.owner)}；${l.proposal}） ${refs(d.refs)}`).join("\n")}\n\n`:""}${diagrams?`## ${l.fallback}\n\n${diagrams}`:""}## ${l.evidence}\n\n${m.anchors.map((a,i)=>`<a id="src-${a.id}"></a>\n- [${i+1}] ${e(a.location)} · ${l.line} ${a.startLine}–${a.endLine}: ${e(a.quote)}`).join("\n\n")}\n\n${m.audit.notes.length?`## ${l.audit}\n\n${m.audit.notes.map(n=>`- ${e(n)}`).join("\n")}\n\n`:""}${l.generated}\n`;
 }
 
 export { validate, readingBudget, renderHtml, renderMarkdown, renderEvidence };
