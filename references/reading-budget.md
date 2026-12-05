@@ -1,0 +1,9 @@
+# Brevity is a delivery gate, not a suggestion
+
+Default brief: Chinese (non-whitespace Unicode characters) 150 quick / 600 main / 65 per main claim or gap field. English (whitespace-separated words) 65 / 260 / 35. Counts include diagram titles, labels, units, comparison cells, and blocking-decision question/proposal/owner, not syntax, source links, collapsed details or quotes. Main includes quick. These are maximums, never targets. Short sources need much shorter output or a direct answer. At most 3 each key points/actions/risks/questions, 6 blocking decisions, 2 visuals (prefer one). No obligatory sections.
+
+Detailed mode (explicit request or genuinely irreducible critical information; state reason in audit notes and reply): Chinese 240/1500/120, English 120/650/65; 5 key points/actions/risks, 6 questions, 12 blockers. If still too large, split by distinct reader task; preserve all critical facts and provide clear navigation. Never call a lengthy result a 30-second read. Budgets are defaults, not comprehension research.
+
+Process: identify decisions and critical constraints → write one conclusion → select distinct points → visualize relationships → remove any semantic repetition between prose/diagram/table → put source-specific details in appendix → validate. Do not pad to hit budgets. If a heading merely repeats the title, remove it. A diagram's text alternative belongs in collapsed HTML/evidence.md, not immediately after the graphic. Source references use short numbers. Keep all meaningful source anchors and less urgent decisions accessible; don't force readers to scan them.
+
+Check the rendered result, not just the prompt. Program counts main model fields and exact repeated claims, not semantic paraphrases or actual reading time. Agent must check semantic overlap and preserve fidelity. Never silently drop a blocker or weaken a safety condition to pass.

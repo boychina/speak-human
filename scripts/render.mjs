@@ -1,6 +1,6 @@
 import {readFile, mkdir, writeFile, lstat} from "node:fs/promises";
 import {resolve, join} from "node:path";
-import {validate, renderHtml, renderMarkdown} from "./core.mjs";
+import {validate, readingBudget, renderHtml, renderMarkdown, renderEvidence} from "./core.mjs";
 
 async function main(){
   const [modelPath,...args]=process.argv.slice(2);
@@ -10,12 +10,13 @@ async function main(){
   const model=JSON.parse(raw),errors=validate(model,source);
   if(errors.length)throw Error("Validation failed:\n"+errors.join("\n"));
   const output=resolve(opt["--out"]);
-  const html=renderHtml(model,template),md=renderMarkdown(model);
+  const html=renderHtml(model,template),md=renderMarkdown(model),evidence=renderEvidence(model);
   await mkdir(output,{recursive:true});
-  const paths=[join(output,"report.html"),join(output,"report.md")];
+  const paths=[join(output,"report.html"),join(output,"report.md"),join(output,"evidence.md")];
   for(const path of paths){try{await lstat(path);throw Error("Refusing to overwrite "+path)}catch(e){if(e.code!=="ENOENT")throw e}}
   await writeFile(paths[0],html,{encoding:"utf8",flag:"wx"});
   await writeFile(paths[1],md,{encoding:"utf8",flag:"wx"});
-  console.log(JSON.stringify({files:paths,structuralValidation:"passed",semanticReview:model.audit.status}));
+  await writeFile(paths[2],evidence,{encoding:"utf8",flag:"wx"});
+  console.log(JSON.stringify({files:paths,structuralValidation:"passed",semanticReview:model.audit.status,readingBudget:readingBudget(model)}));
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1});

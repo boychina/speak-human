@@ -21,3 +21,6 @@ Human attention is more valuable than tokens. One sentence rather than a paragra
 
 ## Acceptance
 Use the evaluation plan. Targets are hypotheses, not measured outcomes. Keep a clear distinction between structural tests and human comprehension/fidelity.
+
+## V0.1.1 — brevity regression
+Default brief with mechanical reading budgets, semantic deduplication review, collapsed HTML evidence and separate Markdown appendix. Pending decisions are first-class, with explicit priority; preserve all nonblocking decisions in appendix. Detailed mode is an exception when requested or fidelity requires it. The purpose is to reduce visible reading load, not prove a compression ratio or semantic correctness.
