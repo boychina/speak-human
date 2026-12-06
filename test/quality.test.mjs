@@ -1,0 +1,172 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { readingBudget, renderHtml, renderMarkdown, validate } from "../scripts/core.mjs";
+
+const source = readFileSync(new URL("../examples/before.md", import.meta.url), "utf8");
+const example = readFileSync(new URL("../examples/model.json", import.meta.url), "utf8");
+const makeModel = () => JSON.parse(example);
+
+test("budget counts visible document metadata, warnings and each bar unit", () => {
+  const m = makeModel();
+  m.diagrams = [];
+  const baseline = readingBudget(m).main;
+  m.title += "甲";
+  m.source.name += "乙";
+  m.source.coverage = "partial";
+  m.source.note = "缺一页";
+  m.audit = { status: "needs-review", notes: ["待补齐", "折叠记录"] };
+  assert.equal(readingBudget(m).main, baseline + 8);
+  m.diagrams = [{
+    type: "bars", title: "数量", unit: "万", refs: ["scope"],
+    items: [{ label: "甲", value: 1, refs: ["scope"] }, { label: "乙", value: 2, refs: ["scope"] }],
+  }];
+  assert.equal(readingBudget(m).main, baseline + 16);
+});
+
+test("exact repetition identifies prose and figure paths without merging different numbers", () => {
+  const m = makeModel();
+  m.diagrams[0].nodes[0].label = "生产不受影响！";
+  m.keyPoints[0].text = "生产不受影响。";
+  assert.ok(validate(m, source).some(e => e.includes("diagrams[0].nodes[0].label") && e.includes("keyPoints[0].text")));
+  m.keyPoints[0].text = "费用 1.0 元";
+  m.keyPoints[1].text = "费用 10 元";
+  assert.ok(!validate(m, source).some(e => e.includes("repeats")));
+});
+
+test("a repeated conclusion and a comparison cell trigger rejection", () => {
+  const m = makeModel();
+  m.diagrams = [{
+    type: "comparison", title: "范围", refs: ["scope"], columns: ["对象", "覆盖"],
+    rows: [{ cells: ["测试", m.keyPoints[0].text], refs: ["scope"] }],
+  }];
+  assert.ok(validate(m, source).some(e => e.includes("diagrams[0].rows[0].cells[1]") && e.includes("repeats")));
+  m.diagrams[0].rows.push({ cells: ["生产", m.diagrams[0].rows[0].cells[1]], refs: ["prod"] });
+  m.keyPoints[0].text = "数据见表";
+  assert.ok(!validate(m, source).some(e => e.includes("repeats")), "reused data cells within one table are allowed");
+});
+
+function makeV2() {
+  const m = makeModel();
+  m.version = 2;
+  m.documentType = "technical-design";
+  for (const [index, claim] of [m.overview, ...m.keyPoints, ...m.actions, ...m.details, ...m.risks].entries()) {
+    Object.assign(claim, { id: `claim-${index}`, priority: "P1", status: "fact" });
+  }
+  m.risks[0].status = "proposal";
+  for (const [index, question] of m.questions.entries()) {
+    Object.assign(question, { id: `question-${index}`, priority: "P1", status: "gap" });
+  }
+  Object.assign(m.diagrams[0], { id: "account-flow", priority: "P1", status: "fact" });
+  m.conflicts = [];
+  m.audit.semantic = {
+    checks: { fidelity: "pass", redundancy: "pass", coverage: "pass", visuals: "pass", decisions: "not-applicable" },
+    findings: [],
+  };
+  return m;
+}
+
+test("v2 validates identity, status, priority and shared document types", () => {
+  const m = makeV2();
+  assert.deepEqual(validate(m, source), []);
+  m.overview.id = m.keyPoints[0].id;
+  m.overview.status = "inferred";
+  m.overview.priority = "P3";
+  m.documentType = "unrecognized";
+  const errors = validate(m, source);
+  for (const field of ["documentType", "keyPoints[0].id", "overview.kind", "overview.priority"]) {
+    assert.ok(errors.some(e => e.startsWith(field + ":")), errors);
+  }
+});
+
+test("v2 keeps a contested decision unresolved with evidence from both passages", () => {
+  const m = makeV2();
+  m.documentType = "requirements";
+  m.decisions = [{
+    id: "account-model", importance: "P0", status: "conflicting", topic: "rule",
+    text: "确定账号模型", owner: "产品", proposal: "沿用个人账号",
+    priority: "blocking", refs: ["personal", "service"],
+  }];
+  m.audit.semantic.checks.decisions = "pass";
+  m.conflicts = [{ items: ["account-model"], refs: ["personal", "service"] }];
+  assert.deepEqual(validate(m, source), []);
+  m.decisions[0].status = "fact";
+  assert.ok(validate(m, source).some(e => e.startsWith("decisions[0].status:")));
+  m.decisions[0].status = "conflicting";
+  m.conflicts[0].refs = ["service", "service"];
+  assert.ok(validate(m, source).some(e => e.startsWith("conflicts[0].refs:")));
+});
+
+test("v2 rejects unexplained detailed mode and failed semantic review with repair directions", () => {
+  const m = makeV2();
+  m.mode = "detailed";
+  m.audit.semantic.checks.redundancy = "fail";
+  m.audit.semantic.findings.push({
+    check: "redundancy", path: "diagrams[0].title", reason: "标题复述速览", repair: "保留图的关系，删除重复标题内容",
+  });
+  const errors = validate(m, source);
+  assert.ok(errors.some(e => e.startsWith("modeReason:")));
+  assert.ok(errors.some(e => e.startsWith("diagrams[0].title:") && e.includes("删除重复")));
+  m.modeReason = "用户要求保留迁移细节";
+  m.audit.semantic.checks.redundancy = "unresolved";
+  m.audit.status = "needs-review";
+  m.audit.notes = ["仍需核对图中表达"];
+  assert.deepEqual(validate(m, source), []);
+});
+
+test("v2 rejects malformed semantic model objects without throwing", () => {
+  const m = makeV2();
+  Object.assign(m, { keyPoints: [null, { refs: [{ toString: null }] }], conflicts: [null] });
+  m.audit.semantic.findings = [null, { check: { toString: null } }];
+  assert.ok(validate(m, source).length > 0);
+});
+
+test("v2 output labels proposals, plans and conflicts and links both source positions", () => {
+  const m = makeV2();
+  m.mode = "detailed";
+  m.modeReason = "用户要求保留具体窗口";
+  m.overview.status = "plan";
+  m.decisions = [{
+    id: "account-model", importance: "P0", status: "conflicting",
+    text: "待确认账号模型", priority: "blocking", proposal: "保留现状", owner: "产品", refs: ["personal"],
+  }];
+  m.conflicts = [{ items: ["account-model"], refs: ["personal", "service"] }];
+  m.audit.semantic.checks.decisions = "pass";
+  assert.deepEqual(validate(m, source), []);
+  const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
+  const html = renderHtml(m, template);
+  const markdown = renderMarkdown(m);
+  for (const output of [html, markdown]) {
+    assert.match(output, /用户要求保留具体窗口/);
+    assert.match(output, /计划/);
+    assert.match(output, /原文有冲突[^\n]*待确认账号模型[^\n]*#src-personal[^\n]*#src-service/);
+  }
+});
+
+test("CLI check mode reports structured budget and errors without writing files", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "speak-human-check-"));
+  try {
+    const args = ["scripts/render.mjs", join(dir, "model.json"), "--source", "examples/before.md", "--check"];
+    const m = makeV2();
+    await writeFile(args[1], JSON.stringify(m));
+    const success = spawnSync(process.execPath, args, { encoding: "utf8" });
+    assert.equal(success.status, 0, success.stderr);
+    assert.equal(JSON.parse(success.stdout).structuralValidation, "passed");
+    m.overview.text = "字".repeat(151);
+    await writeFile(args[1], JSON.stringify(m));
+    const failure = spawnSync(process.execPath, args, { encoding: "utf8" });
+    assert.equal(failure.status, 1, failure.stderr);
+    assert.ok(JSON.parse(failure.stdout).diagnostics.some(d => d.path === "overview.text"));
+    await writeFile(args[1], "{");
+    const malformed = spawnSync(process.execPath, args, { encoding: "utf8" });
+    assert.equal(malformed.status, 1);
+    assert.deepEqual(JSON.parse(malformed.stdout).diagnostics, [{ path: "model", message: "expected valid JSON" }]);
+    assert.deepEqual(await readdir(dir), ["model.json"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

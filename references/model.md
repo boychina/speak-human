@@ -1,5 +1,7 @@
 # Reader model v1
 
+Use [v2](model-v2.md) for newly authored reports. The fields below describe the legacy format and the shared base of v2.
+
 The Agent creates JSON; scripts validate and render, never call a model. This shared contract is the future writer/reader boundary; writer mode is not implemented.
 
 Required top-level fields:

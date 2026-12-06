@@ -1,0 +1,413 @@
+{
+  "version": 2,
+  "documentType": "requirements",
+  "language": "zh-CN",
+  "mode": "brief",
+  "title": "跨项目权限配置评审",
+  "source": {
+    "name": "before.md",
+    "coverage": "complete"
+  },
+  "reader": {
+    "role": "开发者",
+    "goal": "作为开发者，确定规则、验收约束及哪些事项会阻塞开发。"
+  },
+  "overview": {
+    "id": "goal",
+    "priority": "P0",
+    "status": "fact",
+    "topic": "goal",
+    "kind": "stated",
+    "text": "本期要缩短内部项目授权耗时，开工前有六项规则待确认。",
+    "refs": [
+      "purpose",
+      "scope",
+      "row-account-model",
+      "row-renewal",
+      "row-bulk-import",
+      "row-approval-timeout",
+      "row-delegation",
+      "row-duration"
+    ]
+  },
+  "keyPoints": [
+    {
+      "id": "exclusions",
+      "priority": "P0",
+      "status": "fact",
+      "topic": "out-of-scope",
+      "kind": "stated",
+      "text": "本期不开放生产项目和匿名访问。",
+      "refs": [
+        "scope"
+      ]
+    },
+    {
+      "id": "revocation",
+      "priority": "P0",
+      "status": "fact",
+      "topic": "acceptance",
+      "kind": "stated",
+      "text": "验收要求是撤回授权立即生效。",
+      "refs": [
+        "revoke"
+      ]
+    }
+  ],
+  "actions": [],
+  "risks": [],
+  "questions": [],
+  "diagrams": [
+    {
+      "id": "grant-flow",
+      "priority": "P1",
+      "status": "fact",
+      "topic": "process",
+      "type": "flow",
+      "title": "谁负责授权",
+      "refs": [
+        "process"
+      ],
+      "nodes": [
+        {
+          "id": "request",
+          "label": "管理员申请",
+          "row": 0,
+          "col": 0,
+          "refs": [
+            "process"
+          ]
+        },
+        {
+          "id": "review",
+          "label": "项目负责人审核",
+          "row": 1,
+          "col": 0,
+          "refs": [
+            "process"
+          ]
+        },
+        {
+          "id": "grant",
+          "label": "系统发放",
+          "row": 2,
+          "col": 0,
+          "refs": [
+            "process"
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "request",
+          "to": "review",
+          "refs": [
+            "process"
+          ]
+        },
+        {
+          "from": "review",
+          "to": "grant",
+          "label": "通过",
+          "refs": [
+            "process"
+          ]
+        }
+      ]
+    }
+  ],
+  "details": [],
+  "decisions": [
+    {
+      "id": "account-model",
+      "text": "账号模型",
+      "proposal": "沿用一人一账号",
+      "owner": "产品",
+      "priority": "blocking",
+      "importance": "P0",
+      "status": "conflicting",
+      "refs": [
+        "row-account-model"
+      ],
+      "topic": "rule"
+    },
+    {
+      "id": "renewal",
+      "text": "自动续期",
+      "proposal": "首期关闭",
+      "owner": "产品",
+      "priority": "blocking",
+      "importance": "P0",
+      "status": "pending",
+      "refs": [
+        "row-renewal"
+      ]
+    },
+    {
+      "id": "bulk-import",
+      "text": "批量导入",
+      "proposal": "仅 CSV",
+      "owner": "技术负责人",
+      "priority": "blocking",
+      "importance": "P0",
+      "status": "pending",
+      "refs": [
+        "row-bulk-import"
+      ]
+    },
+    {
+      "id": "approval-timeout",
+      "text": "审批超时",
+      "proposal": "退回申请人",
+      "owner": "运营",
+      "priority": "blocking",
+      "importance": "P0",
+      "status": "pending",
+      "refs": [
+        "row-approval-timeout"
+      ]
+    },
+    {
+      "id": "delegation",
+      "text": "代理审批",
+      "proposal": "不支持",
+      "owner": "产品",
+      "priority": "blocking",
+      "importance": "P0",
+      "status": "pending",
+      "refs": [
+        "row-delegation"
+      ]
+    },
+    {
+      "id": "duration",
+      "text": "临时权限期限",
+      "proposal": "24 小时",
+      "owner": "安全负责人",
+      "priority": "blocking",
+      "importance": "P0",
+      "status": "pending",
+      "refs": [
+        "row-duration"
+      ]
+    },
+    {
+      "id": "notification",
+      "text": "通知渠道",
+      "proposal": "站内信",
+      "owner": "运营",
+      "priority": "other",
+      "importance": "P2",
+      "status": "pending",
+      "refs": [
+        "row-notification"
+      ]
+    },
+    {
+      "id": "message",
+      "text": "界面提示",
+      "proposal": "未指定",
+      "owner": "产品",
+      "priority": "other",
+      "importance": "P2",
+      "status": "pending",
+      "refs": [
+        "row-message"
+      ]
+    },
+    {
+      "id": "sort",
+      "text": "默认排序",
+      "proposal": "按时间",
+      "owner": "产品",
+      "priority": "other",
+      "importance": "P2",
+      "status": "pending",
+      "refs": [
+        "row-sort"
+      ]
+    },
+    {
+      "id": "reports",
+      "text": "日志报表",
+      "proposal": "每周",
+      "owner": "运营",
+      "priority": "other",
+      "importance": "P2",
+      "status": "pending",
+      "refs": [
+        "row-reports"
+      ]
+    },
+    {
+      "id": "training",
+      "text": "上线培训",
+      "proposal": "视频",
+      "owner": "运营",
+      "priority": "other",
+      "importance": "P2",
+      "status": "pending",
+      "refs": [
+        "row-training"
+      ]
+    },
+    {
+      "id": "export-order",
+      "text": "导出列顺序",
+      "proposal": "未指定",
+      "owner": "技术负责人",
+      "priority": "other",
+      "importance": "P2",
+      "status": "pending",
+      "refs": [
+        "row-export-order"
+      ]
+    }
+  ],
+  "anchors": [
+    {
+      "id": "purpose",
+      "location": "评审目标",
+      "startLine": 2,
+      "endLine": 2,
+      "quote": "本次评审要缩短跨项目授权耗时。"
+    },
+    {
+      "id": "process",
+      "location": "申请流程",
+      "startLine": 2,
+      "endLine": 2,
+      "quote": "管理员在权限台申请，由项目负责人审核，批准后系统发放。"
+    },
+    {
+      "id": "scope",
+      "location": "本期范围",
+      "startLine": 3,
+      "endLine": 3,
+      "quote": "范围限内部项目。生产项目和匿名访问不在本期范围。"
+    },
+    {
+      "id": "revoke",
+      "location": "验收要求",
+      "startLine": 3,
+      "endLine": 3,
+      "quote": "撤回授权须立即生效。"
+    },
+    {
+      "id": "account-draft",
+      "location": "正文账号规则",
+      "startLine": 4,
+      "endLine": 4,
+      "quote": "账号规则：每人只使用一个账号。"
+    },
+    {
+      "id": "row-account-model",
+      "location": "待定事项 · 账号模型",
+      "startLine": 7,
+      "endLine": 7,
+      "quote": "| 账号模型 | 沿用一人一账号 | 产品 | 阻塞 |"
+    },
+    {
+      "id": "row-renewal",
+      "location": "待定事项 · 自动续期",
+      "startLine": 8,
+      "endLine": 8,
+      "quote": "| 自动续期 | 首期关闭 | 产品 | 阻塞 |"
+    },
+    {
+      "id": "row-bulk-import",
+      "location": "待定事项 · 批量导入",
+      "startLine": 9,
+      "endLine": 9,
+      "quote": "| 批量导入 | 仅 CSV | 技术负责人 | 阻塞 |"
+    },
+    {
+      "id": "row-approval-timeout",
+      "location": "待定事项 · 审批超时",
+      "startLine": 10,
+      "endLine": 10,
+      "quote": "| 审批超时 | 退回申请人 | 运营 | 阻塞 |"
+    },
+    {
+      "id": "row-delegation",
+      "location": "待定事项 · 代理审批",
+      "startLine": 11,
+      "endLine": 11,
+      "quote": "| 代理审批 | 不支持 | 产品 | 阻塞 |"
+    },
+    {
+      "id": "row-duration",
+      "location": "待定事项 · 临时权限期限",
+      "startLine": 12,
+      "endLine": 12,
+      "quote": "| 临时权限期限 | 24 小时 | 安全负责人 | 阻塞 |"
+    },
+    {
+      "id": "row-notification",
+      "location": "待定事项 · 通知渠道",
+      "startLine": 13,
+      "endLine": 13,
+      "quote": "| 通知渠道 | 站内信 | 运营 | 后续 |"
+    },
+    {
+      "id": "row-message",
+      "location": "待定事项 · 界面提示",
+      "startLine": 14,
+      "endLine": 14,
+      "quote": "| 界面提示 | 未指定 | 产品 | 后续 |"
+    },
+    {
+      "id": "row-sort",
+      "location": "待定事项 · 默认排序",
+      "startLine": 15,
+      "endLine": 15,
+      "quote": "| 默认排序 | 按时间 | 产品 | 后续 |"
+    },
+    {
+      "id": "row-reports",
+      "location": "待定事项 · 日志报表",
+      "startLine": 16,
+      "endLine": 16,
+      "quote": "| 日志报表 | 每周 | 运营 | 后续 |"
+    },
+    {
+      "id": "row-training",
+      "location": "待定事项 · 上线培训",
+      "startLine": 17,
+      "endLine": 17,
+      "quote": "| 上线培训 | 视频 | 运营 | 后续 |"
+    },
+    {
+      "id": "row-export-order",
+      "location": "待定事项 · 导出列顺序",
+      "startLine": 18,
+      "endLine": 18,
+      "quote": "| 导出列顺序 | 未指定 | 技术负责人 | 后续 |"
+    }
+  ],
+  "conflicts": [
+    {
+      "items": [
+        "account-model"
+      ],
+      "refs": [
+        "account-draft",
+        "row-account-model"
+      ]
+    }
+  ],
+  "audit": {
+    "status": "reviewed",
+    "notes": [],
+    "semantic": {
+      "checks": {
+        "fidelity": "pass",
+        "redundancy": "pass",
+        "coverage": "pass",
+        "visuals": "pass",
+        "decisions": "pass"
+      },
+      "findings": []
+    }
+  }
+}

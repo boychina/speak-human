@@ -12,3 +12,7 @@
 
 ## V0.1.1 精简优先
 默认中文速览最多 150 字符、主阅读区最多 600 字符（英文 65/260 词），不重复解释图，HTML 默认折叠细节与依据，Markdown 分成 report.md 和 evidence.md（一起分享）。需求澄清优先保留待拍板事项及原文建议，不把待定项写成已确认规则。超限程序拒绝渲染；不得为了短删掉关键条件。
+
+## V0.2 开发预览
+
+新版 [Reader Model](references/model-v2.md) 支持事实与建议状态、冲突证据和带修复提示的校验，兼容 v1 模型。查看 [需求澄清示例](examples/requirements/report.md) 和 [20 份合成文档及评测命令](evals/README.md)。
