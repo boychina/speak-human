@@ -120,6 +120,18 @@ test("all 20 hand-authored regression models validate and render three outputs",
   }
 });
 
+test("the standalone Markdown appendix keeps comparison headers and per-row evidence", async () => {
+  const pricing = (await regressionCases()).find(({ fixture }) => fixture.id === "pricing-matrix");
+  assert.deepEqual(validate(pricing.model, pricing.source), []);
+  const report = renderMarkdown(pricing.model);
+  const appendix = renderEvidence(pricing.model);
+  const headers = "| Plan | Region | Exports | Reset | Sources |";
+  assert.ok(report.includes(headers));
+  assert.ok(appendix.includes(headers));
+  assert.ok(appendix.includes("| Audit | US | 10 files/day with approval | 05:00 UTC | [4](#src-line-7) |"));
+  assert.match(appendix, /id="src-line-7"/u);
+});
+
 test("pilot packets rotate each source across A/B/C and keep assignments private", async () => {
   const root = await mkdtemp(join(tmpdir(), "speak-human-pilot-"));
   try {

@@ -29,9 +29,11 @@ node evals/human.mjs collect /path/to/pilot/study.json /path/to/replies /path/to
 node evals/human.mjs score /path/to/pilot/study.json /path/to/replies /path/to/graded.json
 ```
 
-Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator and cannot be marked correct. The scorer rejects responses from other studies, repeat exposure, changed responses and missing grades. Keep participant responses and grades outside Git.
+Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator. Collection and scoring count identical re-exports once and report `duplicateCopies`. Replies with different answers or elapsed times for the same reader and case require the organiser to resolve the conflict. The scorer checks study IDs and matches each distinct reply to its grade. Keep participant responses and grades outside Git.
 
 The results include counts, time and accuracy per arm and case coverage. The manifest and results distinguish the material fingerprint from the presentation fingerprint of the rendered reading files. The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
+
+With at least two matched cases, `study.caseSensitivity` reports both differences again after dropping each matched case in turn. Use the recalculations to see whether the direction or size of an estimated effect depends on an individual case. Read them alongside the participant counts and coverage. An empty list means fewer than two cases were matched.
 
 ## Observation format
 
@@ -70,6 +72,16 @@ The runner reports task time and accuracy for human observations. It reports ret
 ## Targets to validate
 
 Compare C with A for 50% lower median task time and with B for higher understanding accuracy. Aim for at least 95% critical-fact retention, zero invented critical facts and at least 95% visual semantic accuracy. Results below these targets should be described with the measured sample size and uncertainty. The initial sample, fixtures and scoring checks do not establish a human outcome.
+
+## 离线浏览器回归
+
+```sh
+npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+npx --no-install playwright install chromium webkit
+node evals/browser-check.mjs
+```
+
+检查 20 份 v2 回归报告及一份 v1 CLI 报告。浏览器直接打开本地文件，拦截并检查外部 HTTP 请求，在 320px 和 1280px 下校验引用唯一性、附录默认折叠、点击后定位、直接打开带锚点的链接和页面溢出。GitHub Actions 的浏览器作业会安装两个引擎及系统依赖。本机已安装 Chrome 时，可用 `node evals/browser-check.mjs chrome` 跳过浏览器下载。浏览器工具只用于验证。[Playwright 浏览器安装说明](https://playwright.dev/docs/browsers)
 
 ## 首轮独立材料评阅
 

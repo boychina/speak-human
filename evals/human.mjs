@@ -24,7 +24,8 @@ function validatedReplies(cases, study, responses) {
   }
 
   const visited = new Map();
-  return responses.map(reply => {
+  const replies = [];
+  for (const reply of responses) {
     if (reply?.studyId !== study.studyId) throw Error("Reply belongs to a different study");
     const { caseId, group, participant, seconds, answers } = reply;
     const condition = assignments.get(keyFor(group, caseId));
@@ -32,11 +33,9 @@ function validatedReplies(cases, study, responses) {
     if (typeof participant !== "string" || !readerCode.test(participant)) throw Error("Invalid anonymous participant code");
     if (!Number.isFinite(seconds) || seconds <= 0) throw Error("Reply requires positive elapsed seconds: " + caseId);
 
-    if (!visited.has(participant)) visited.set(participant, { group, cases: new Set() });
+    if (!visited.has(participant)) visited.set(participant, { group, cases: new Map() });
     const reader = visited.get(participant);
     if (reader.group !== group) throw Error("Use one group per reader");
-    if (reader.cases.has(caseId)) throw Error("Repeated case for one reader: " + caseId);
-    reader.cases.add(caseId);
 
     const fixture = fixtures.get(caseId);
     if (!answers || Object.keys(answers).length !== fixture.gold.length ||
@@ -49,8 +48,13 @@ function validatedReplies(cases, study, responses) {
     const id = createHash("sha256").update(JSON.stringify([
       study.studyId, caseId, group, participant, seconds, items.map(item => item.response),
     ])).digest("hex").slice(0, 24);
-    return { id, caseId, condition, participant, seconds, items };
-  });
+    const previous = reader.cases.get(caseId);
+    if (previous === id) continue;
+    if (previous) throw Error("Conflicting replies for one reader and case: " + caseId);
+    reader.cases.set(caseId, id);
+    replies.push({ id, caseId, condition, participant, seconds, items });
+  }
+  return replies;
 }
 
 export function prepareGrading(cases, study, responses) {
@@ -58,6 +62,21 @@ export function prepareGrading(cases, study, responses) {
     .map(({ id, caseId, items }) => ({ id, caseId, items, correctAnswers: null }))
     .sort((a, b) => a.id.localeCompare(b.id));
   return { studyId: study.studyId, replies };
+}
+
+function compareMatchedCases(perCase) {
+  const comparison = Object.fromEntries(conditions.map(condition => {
+    const arm = perCase.map(row => row[condition]);
+    return [condition, {
+      medianCaseSeconds: median(arm.map(row => row.seconds)),
+      meanCaseAccuracy: arm.length ? arm.reduce((sum, row) => sum + row.accuracy, 0) / arm.length : null,
+    }];
+  }));
+  return {
+    comparison,
+    taskTimeReductionVsOriginal: perCase.length ? 1 - comparison.C.medianCaseSeconds / comparison.A.medianCaseSeconds : null,
+    accuracyDifferenceVsSummary: perCase.length ? comparison.C.meanCaseAccuracy - comparison.B.meanCaseAccuracy : null,
+  };
 }
 
 export function scoreStudy(cases, study, responses, grading) {
@@ -81,29 +100,32 @@ export function scoreStudy(cases, study, responses, grading) {
       observations.filter(row => row.caseId === id && row.condition === condition).length])),
   }));
   const sharedCases = coverage.filter(row => conditions.every(condition => row[condition] > 0));
-  const comparison = Object.fromEntries(conditions.map(condition => {
-    const perCase = sharedCases.map(({ caseId }) => {
+  const perCase = sharedCases.map(({ caseId }) => {
+    const questions = cases.find(fixture => fixture.id === caseId).gold.length;
+    const metrics = Object.fromEntries(conditions.map(condition => {
       const rows = observations.filter(row => row.caseId === caseId && row.condition === condition);
-      const questions = cases.find(fixture => fixture.id === caseId).gold.length;
-      return {
+      return [condition, {
         seconds: median(rows.map(row => row.seconds)),
         accuracy: rows.reduce((sum, row) => sum + row.correctAnswers.length, 0) / (rows.length * questions),
-      };
-    });
-    return [condition, {
-      medianCaseSeconds: median(perCase.map(row => row.seconds)),
-      meanCaseAccuracy: perCase.length ? perCase.reduce((sum, row) => sum + row.accuracy, 0) / perCase.length : null,
-    }];
-  }));
+      }];
+    }));
+    return { caseId, ...metrics };
+  });
+  const caseSensitivity = perCase.length > 1 ? perCase.map(({ caseId }) => {
+    const remaining = perCase.filter(row => row.caseId !== caseId);
+    const { taskTimeReductionVsOriginal, accuracyDifferenceVsSummary } = compareMatchedCases(remaining);
+    return { omittedCaseId: caseId, taskTimeReductionVsOriginal, accuracyDifferenceVsSummary };
+  }) : [];
   const readers = new Set(observations.map(row => row.participant));
   return {
     ...score(cases, { mode: "human", observations }),
     study: {
-      studyId: study.studyId, readers: readers.size, matchedCases: sharedCases.length, coverage, comparison,
+      studyId: study.studyId, readers: readers.size, duplicateCopies: responses.length - replies.length,
+      matchedCases: perCase.length, coverage,
       materialsDigest: study.materialsDigest,
       presentationDigest: study.presentationDigest,
-      taskTimeReductionVsOriginal: sharedCases.length ? 1 - comparison.C.medianCaseSeconds / comparison.A.medianCaseSeconds : null,
-      accuracyDifferenceVsSummary: sharedCases.length ? comparison.C.meanCaseAccuracy - comparison.B.meanCaseAccuracy : null,
+      ...compareMatchedCases(perCase),
+      caseSensitivity,
     },
   };
 }
@@ -128,7 +150,9 @@ async function main() {
   if (command === "collect") {
     const grading = prepareGrading(cases, study, responses);
     await writeFile(gradingPath, JSON.stringify(grading, null, 2) + "\n", { flag: "wx" });
-    console.log(JSON.stringify({ replies: grading.replies.length, grading: gradingPath }));
+    console.log(JSON.stringify({
+      replies: grading.replies.length, duplicateCopies: responses.length - grading.replies.length, grading: gradingPath,
+    }));
   } else {
     const grading = await readJson(gradingPath);
     console.log(JSON.stringify(scoreStudy(cases, study, responses, grading), null, 2));
