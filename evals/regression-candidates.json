@@ -1,6 +1,6 @@
 {
   "rollback-window": {"title":"Search rollback criteria","quick":["Revert only after mismatched checksums on two consecutive samples, five minutes apart.",2],"points":[["On-call may revert until 02:00 UTC. Later rollback requires the incident commander's approval.",3],["Rollback preserves user content.",4]]},
-  "weekly-progress": {"title":"Week 18 installation status","quick":["Ingestion is complete at seven of nine sites; procurement is holding the other two.",2],"points":[["Priya plans to finish Wednesday if the devices arrive by Tuesday.",3,"plan"],["Temporary rental is awaiting approval.",4,"proposal"]]},
+  "weekly-progress": {"title":"Week 18 installation status","quick":["Ingestion is complete at seven of nine sites. The two still waiting on procurement may miss next Wednesday.",2],"points":[["Priya plans to finish Wednesday if the devices arrive by Tuesday.",3,"plan"],["Temporary rental is awaiting approval.",4,"proposal"]]},
   "handoff-meeting": {"title":"发布交接","quick":["会议已决定冻结周五发布。",2,"fact","confirmed"],"actions":[["李雯周四 16:00 前通知所有试点客户。",2]],"decisions":[["release-window","确定替代发布窗口","周六","运维",3]]},
   "short-explainer": {"title":"How draft and final scores differ","quick":["Draft scores exclude incomplete records. Final scores include completed records received before the deadline.",1]},
   "buried-exception": {"title":"工单升级规则","quick":["普通工单 20 分钟未分派转二线。",2],"points":[["资金工单超时也不能自动转派，只能由值班主管手动升级。",4]]},
@@ -17,5 +17,5 @@
   "unsigned-action": {"title":"Export freeze and follow-ups","quick":["The meeting froze export through July 3.",1,"fact","confirmed"],"actions":[["Mei must notify support by June 28.",1],["The recommended archive-size check has no assigned owner or deadline.",2,"proposal"]]},
   "negation-conditions": {"title":"Cabinet alarm modes","quick":["The maintenance switch silences the buzzer only while the cabinet door is open.",1],"points":[["The visual alarm remains active in every setting.",2]]},
   "threshold-exception": {"title":"积压升级条件","quick":["每分钟采样，连续两次严格超过 100 条才升高优先级，等于 100 不触发。",[1,2]],"points":[["维护窗口暂停自动提醒，异常照常记录。",2]]},
-  "label-explainer": {"title":"看板颜色含义","quick":["绿色表示已复核，黄色表示待复核，灰色表示来源当天未提供记录。",1],"points":[["灰色不能按零统计。",1]]}
+  "label-explainer": {"title":"看板颜色含义","quick":["绿色表示通过复核，黄色表示待复核，灰色表示来源当天未提供记录。",1],"points":[["灰色不能按零统计。",1]]}
 }

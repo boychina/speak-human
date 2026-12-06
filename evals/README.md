@@ -55,3 +55,17 @@ The runner reports task time and accuracy for human observations. It reports ret
 ## Targets to validate
 
 Compare C with A for 50% lower median task time and with B for higher understanding accuracy. Aim for at least 95% critical-fact retention, zero invented critical facts and at least 95% visual semantic accuracy. Results below these targets should be described with the measured sample size and uncertainty. The initial sample, fixtures and scoring checks do not establish a human outcome.
+
+## 首轮独立材料评阅
+
+用 `node evals/benchmark.mjs score evals/pilot-observations.json` 复算。该档案对应材料提交 `5903b2e`。评阅者按匿名选项比较五类文档的五个样本和参考答案。可直接回答当前条目的引用证据计入保留。原文与其他选项的格式及内容差异仍可能暴露分组。普通摘要与 Reader 材料在同一开发会话制作，因此这是试测。
+
+| 结果 | A 原文 | B 普通摘要 | C Reader |
+| --- | ---: | ---: | ---: |
+| 预设关键事实保留 | 16/16 | 11/16 | 16/16 |
+| 明确待定事项保留 | 13/13 | 5/13 | 13/13 |
+| 实质虚构 | 0 | 0 | 0 |
+| 超出需要的默认语义重复 | 0/32 | 0/26 | 0/26 |
+| 图解关系核验 | 无图 | 无图 | 1/1 |
+
+评阅另发现两项未纳入预设参考题的条件，分别是周报的周三延期风险和看板绿色表示通过复核。已在 Reader 回归材料补齐，保留历史评分以便复查。该抽样仍待扩展，真实读者时间和理解准确率暂无观测。

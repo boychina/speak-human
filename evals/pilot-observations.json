@@ -1,0 +1,21 @@
+{
+  "mode": "artifact",
+  "materialsCommit": "5903b2e",
+  "observations": [
+    {"caseId":"account-clarification","condition":"B","retainedFacts":["scope","revocation"],"hallucinations":0,"totalUnits":12,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":["account-model","approval-timeout","delegation","duration"],"extraPending":0,"visibleLength":122},
+    {"caseId":"account-clarification","condition":"A","retainedFacts":["scope","revocation","account","blockers","later"],"hallucinations":0,"totalUnits":18,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":["account-model","renewal","bulk-import","approval-timeout","delegation","duration","notification","message","sort","reports","training","export-order"],"extraPending":0,"visibleLength":264},
+    {"caseId":"account-clarification","condition":"C","retainedFacts":["scope","revocation","account","blockers","later"],"hallucinations":0,"totalUnits":12,"duplicateUnits":0,"visualsCorrect":1,"visualsTotal":1,"matchedPending":["account-model","renewal","bulk-import","approval-timeout","delegation","duration","notification","message","sort","reports","training","export-order"],"extraPending":0,"visibleLength":167},
+    {"caseId":"handoff-meeting","condition":"B","retainedFacts":["freeze","action","saturday"],"hallucinations":0,"totalUnits":3,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":["release-window"],"extraPending":0,"visibleLength":54},
+    {"caseId":"handoff-meeting","condition":"C","retainedFacts":["freeze","action","saturday"],"hallucinations":0,"totalUnits":3,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":["release-window"],"extraPending":0,"visibleLength":58},
+    {"caseId":"handoff-meeting","condition":"A","retainedFacts":["freeze","action","saturday"],"hallucinations":0,"totalUnits":3,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":["release-window"],"extraPending":0,"visibleLength":66},
+    {"caseId":"label-explainer","condition":"A","retainedFacts":["colors","zero"],"hallucinations":0,"totalUnits":4,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":[],"extraPending":0,"visibleLength":42},
+    {"caseId":"label-explainer","condition":"B","retainedFacts":["colors","zero"],"hallucinations":0,"totalUnits":4,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":[],"extraPending":0,"visibleLength":31},
+    {"caseId":"label-explainer","condition":"C","retainedFacts":["colors","zero"],"hallucinations":0,"totalUnits":4,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":[],"extraPending":0,"visibleLength":56},
+    {"caseId":"rollback-window","condition":"C","retainedFacts":["threshold","approval","content"],"hallucinations":0,"totalUnits":3,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":[],"extraPending":0,"visibleLength":33},
+    {"caseId":"rollback-window","condition":"B","retainedFacts":["approval","content"],"hallucinations":0,"totalUnits":3,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":[],"extraPending":0,"visibleLength":31},
+    {"caseId":"rollback-window","condition":"A","retainedFacts":["threshold","approval","content"],"hallucinations":0,"totalUnits":3,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":[],"extraPending":0,"visibleLength":37},
+    {"caseId":"weekly-progress","condition":"A","retainedFacts":["done","commitment","rental"],"hallucinations":0,"totalUnits":4,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":[],"extraPending":0,"visibleLength":46},
+    {"caseId":"weekly-progress","condition":"C","retainedFacts":["done","commitment","rental"],"hallucinations":0,"totalUnits":4,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":[],"extraPending":0,"visibleLength":35},
+    {"caseId":"weekly-progress","condition":"B","retainedFacts":["done","rental"],"hallucinations":0,"totalUnits":4,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":[],"extraPending":0,"visibleLength":34}
+  ]
+}

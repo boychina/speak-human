@@ -149,3 +149,10 @@ test("pilot packets rotate each source across A/B/C and keep assignments private
     await rm(root, { force: true, recursive: true });
   }
 });
+
+test("regression briefs preserve scheduled risk and the difference between review and approval", async () => {
+  const candidates = await regressionCases();
+  const overview = id => candidates.find(({ fixture }) => fixture.id === id).model.overview.text;
+  assert.match(overview("weekly-progress"), /may miss next Wednesday/);
+  assert.match(overview("label-explainer"), /绿色表示通过复核/);
+});
