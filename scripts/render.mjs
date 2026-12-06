@@ -1,3 +1,4 @@
+import { constants } from "node:fs";
 import { readFile, mkdir, lstat, open, unlink } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { parseArgs } from "node:util";
@@ -17,6 +18,32 @@ function options(args) {
       (values.check ? values.out !== undefined : !values.out) ||
       flags.length !== new Set(flags).size) throw Error(usage);
   return { modelPath: positionals[0], ...values };
+}
+
+async function readInput(path, limitMiB) {
+  const limit = limitMiB * 1024 ** 2;
+  const handle = await open(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile()) throw Error("expected a regular file");
+    if (stat.size > limit) throw Error(`input exceeds the ${limitMiB} MiB limit`);
+
+    const chunks = [];
+    let total = 0;
+    // Stream at most one byte beyond the limit if the file grows after stat().
+    for await (const chunk of handle.createReadStream({ end: limit, autoClose: false })) {
+      total += chunk.length;
+      if (total > limit) throw Error(`input exceeds the ${limitMiB} MiB limit`);
+      chunks.push(chunk);
+    }
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks, total));
+    } catch {
+      throw Error("expected valid UTF-8 text");
+    }
+  } finally {
+    await handle.close();
+  }
 }
 
 async function writeReports(directory, reports) {
@@ -71,7 +98,11 @@ function validationFailure(groups, check) {
 
 async function main() {
   const args = options(process.argv.slice(2));
-  const [raw, source] = await Promise.all([readFile(args.modelPath, "utf8"), readFile(args.source, "utf8")]);
+  const inputs = await Promise.allSettled([readInput(args.modelPath, 4), readInput(args.source, 32)]);
+  const readErrors = inputs.flatMap((result, index) => result.status === "rejected" ?
+    [`${index === 0 ? "model" : "sourceText"}: ${result.reason.message}`] : []);
+  if (readErrors.length) return validationFailure({ structure: readErrors, budget: [], semantic: [] }, args.check);
+  const [{ value: raw }, { value: source }] = inputs;
   let model;
   try {
     model = JSON.parse(raw);

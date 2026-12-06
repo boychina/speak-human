@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
@@ -203,4 +203,33 @@ test("v2 partial reports lead with the answer and render one coverage warning", 
   const full = readingBudget(m).main;
   m.audit.notes[0] += "附录讨论可以展开查看。";
   assert.equal(readingBudget(m).main, full);
+});
+
+test("CLI rejects oversized, undecodable and non-file inputs before rendering", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "speak-human-inputs-"));
+  try {
+    const file = join(dir, "input.txt");
+    const modelPath = "examples/model.json";
+    const sourcePath = "examples/before.md";
+    const check = (model, source, field, message) => {
+      const result = spawnSync(process.execPath, ["scripts/render.mjs", model, "--source", source, "--check"], {
+        encoding: "utf8", timeout: 3000,
+      });
+      assert.equal(result.status, 1, result.stderr);
+      const diagnostic = JSON.parse(result.stdout).diagnostics[0];
+      assert.equal(diagnostic.path, field);
+      assert.match(diagnostic.message, message);
+    };
+
+    await writeFile(file, Buffer.from([0xf0, 0x80]));
+    check(modelPath, file, "sourceText", /UTF-8/);
+    check(file, sourcePath, "model", /UTF-8/);
+    check(modelPath, dir, "sourceText", /regular file/);
+    await truncate(file, 4 * 1024 ** 2 + 1);
+    check(file, sourcePath, "model", /4 MiB/);
+    await truncate(file, 32 * 1024 ** 2 + 1);
+    check(modelPath, file, "sourceText", /32 MiB/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
