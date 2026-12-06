@@ -73,16 +73,22 @@ function labels(language){return language==="en"?{brand:"Speak Human!",quick:"30
 
 function svgDiagram(d,index){
   const h=escapeHtml;
-  if(d.type==="bars"){
-    const max=Math.max(1,...d.items.map(x=>x.value)),height=45+d.items.length*55;
-    return `<svg viewBox="0 0 720 ${height}" style="--diagram-width:720px" role="img" aria-label="${h(d.title)}"><title>${h(d.title)}</title>${d.items.map((x,i)=>{const y=20+i*55,w=370*x.value/max;return `<text x="10" y="${y+19}" font-size="14" fill="currentColor">${h(x.label)}</text><rect x="220" y="${y}" width="${w}" height="28" rx="3" fill="#477ba5"/><text x="${230+w}" y="${y+19}" font-size="14" fill="currentColor">${h(x.value)} ${h(d.unit)}</text>`}).join("")}</svg>`
-  }
   const minCol=Math.min(...d.nodes.map(n=>n.col)),minRow=Math.min(...d.nodes.map(n=>n.row)),cols=Math.max(...d.nodes.map(n=>n.col))-minCol+1,rows=Math.max(...d.nodes.map(n=>n.row))-minRow+1,w=cols*230+20,hh=rows*105+20;
   const marker=`arrow-${index}`, pos=n=>({x:125+(n.col-minCol)*230,y:62+(n.row-minRow)*105});
   const lookup=new Map(d.nodes.map(n=>[n.id,n]));
   const edges=d.edges.map(e=>{const a=pos(lookup.get(e.from)),b=pos(lookup.get(e.to)),dx=b.x-a.x,dy=b.y-a.y,scale=Math.min(dx===0?Infinity:104/Math.abs(dx),dy===0?Infinity:27/Math.abs(dy)),x1=a.x+dx*scale,y1=a.y+dy*scale,x2=b.x-dx*scale,y2=b.y-dy*scale;return `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="currentColor" opacity=".65" stroke-width="1.5" fill="none" marker-end="url(#${marker})"/>${e.label?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" font-size="12" fill="currentColor" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${h(e.label)}</text>`:""}`}).join("");
   const nodes=d.nodes.map(n=>{const p=pos(n),chars=Array.from(n.label),chunks=[];while(chars.length)chunks.push(chars.splice(0,12).join(""));return `<rect x="${p.x-104}" y="${p.y-27}" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/>${chunks.map((s,i)=>`<text x="${p.x}" y="${p.y+5+(i-(chunks.length-1)/2)*17}" font-size="15" fill="currentColor" text-anchor="middle">${h(s)}</text>`).join("")}`}).join("");
   return `<svg viewBox="0 0 ${w} ${hh}" style="--diagram-width:${w}px" role="img" aria-label="${h(d.title)}"><title>${h(d.title)}</title><defs><marker id="${marker}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker></defs>${edges}${nodes}</svg>`;
+}
+
+function renderBars(diagram, refs) {
+  const max = Math.max(...diagram.items.map(item => item.value));
+  const rows = diagram.items.map(item => {
+    const width = max === 0 ? 0 : 100 * (item.value / max);
+    const value = `${escapeHtml(item.value)} ${escapeHtml(diagram.unit)} ${refs(item.refs)}`;
+    return `<li><span>${escapeHtml(item.label)}</span><span class="bar-value">${value}</span><svg aria-hidden="true" focusable="false" viewBox="0 0 100 1" preserveAspectRatio="none"><rect width="${width}" height="1" fill="currentColor"/></svg></li>`;
+  });
+  return `<ul class="bar-chart" role="list">${rows.join("")}</ul>`;
 }
 
 function readerLabels(m){
@@ -126,7 +132,7 @@ function renderHtml(m,template){
  const decisions=(title,items)=>items.length?`<section><h3>${h(title)}</h3><ul class="decisions">${items.map(d=>`<li>${tag(d)}<strong>${h(d.text)}</strong> ${refs(cite(d))}<br><span class="decision-meta">${h(l.proposal)}${decisionSep}${h(d.proposal)} · ${h(l.owner)}${decisionSep}${h(d.owner)}</span></li>`).join("")}</ul></section>`:"";
  const diagram=(d,i)=>{let body,desc="";
    if(d.type==="comparison")body=`<div class="table-wrap"><table><thead><tr>${d.columns.map(c=>`<th scope="col">${h(c)}</th>`).join("")}<th scope="col">${h(l.sourceRef)}</th></tr></thead><tbody>${d.rows.map(r=>`<tr>${r.cells.map(c=>`<td>${h(c)}</td>`).join("")}<td>${refs(r.refs)}</td></tr>`).join("")}</tbody></table></div>`;
-   else if(d.type==="bars"){body=svgDiagram(d,i);desc=`<ul>${d.items.map(n=>`<li>${h(n.label)}: ${h(n.value)} ${h(d.unit)} ${refs(n.refs)}</li>`).join("")}</ul>`}
+   else if(d.type==="bars")body=renderBars(d,refs);
    else {const ns=new Map(d.nodes.map(n=>[n.id,n]));body=svgDiagram(d,i);desc=`<ul>${d.edges.map(e=>`<li>${h(ns.get(e.from).label)} → ${h(ns.get(e.to).label)}${e.label?`（${h(e.label)}）`:""} ${refs(e.refs)}</li>`).join("")}${d.nodes.map(n=>`<li>${h(n.label)} ${refs(n.refs)}</li>`).join("")}</ul>`}
    const captionId = `diagram-caption-${i}`;
    if (desc) body = `<div class="diagram-scroll" tabindex="0" role="region" aria-labelledby="${captionId}">${body}</div>`;

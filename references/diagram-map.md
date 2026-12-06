@@ -12,7 +12,7 @@ Choose the simplest representation that reduces understanding cost.
 | Comparable nonnegative values | bars |
 | A simple independent list or unclear relationship | no diagram |
 
-One figure explains one idea; maximum two. Use 2–5 nodes, concise labels, readable spacing and a conclusion-style caption. Avoid decorative icons, unsupported arrows, inferred causality and invented numbers. Explicitly label direction and conditions in the text alternative. A comparison uses actual comparable dimensions; a missing value remains missing. Bars start at zero; do not put different units or inconsistent denominators on one scale.
+One figure explains one idea; maximum two. Use 2–5 nodes, concise labels, readable spacing and a conclusion-style caption. Avoid decorative icons, unsupported arrows, inferred causality and invented numbers. Explicitly label direction and conditions in the text alternative. A comparison uses actual comparable dimensions; a missing value remains missing. Bars use a zero baseline and one shared scale. Keep unit and denominator consistent. HTML places the label, exact value, unit and evidence link in text next to each bar, so they remain readable when the row wraps.
 
 Use the model contract to make each node, edge, item and row traceable. HTML renders safe inline SVG or tables, no CDN; Markdown renders Mermaid for graph types, tables for comparison and values. The accessible text alternative preserves relation labels and evidence even if the graphic cannot render. Graphs use grid positions; inspect crossing arrows, cramped labels and small-screen readability. If a graph is crowded, simplify, split or use a table. Never use untrusted raw SVG/HTML supplied by the document.
 

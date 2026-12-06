@@ -269,3 +269,42 @@ test("v2 short reports keep all authored content and link directly to the eviden
   assert.match(renderHtml(m, template), /按需深入/);
   assert.match(renderMarkdown(m), /## 速览/);
 });
+
+test("bars keep readable values, per-item evidence and finite proportional marks", () => {
+  const m = makeV2();
+  const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
+  const label = "这是一条较长的图表分类说明，应该可以完整显示并直接展开对应原文";
+  const unit = "完成本次测试流程的有效记录";
+  const original = source.trimEnd().split("\n");
+  const [first, second] = [`${label} ${Number.MAX_VALUE}`, `另一组记录 ${Number.MAX_VALUE / 2}`]
+    .map((quote, i) => ({
+      id: `scale-row-${i}`, location: `Scale sample row ${i + 1}`,
+      startLine: original.length + i + 1, endLine: original.length + i + 1, quote,
+    }));
+  m.anchors.push(first, second);
+  const chart = {
+    id: "test-values", type: "bars", title: "测试分布", priority: "P1", status: "fact",
+    refs: [first.id, second.id], unit,
+    items: [
+      { label, value: Number.MAX_VALUE, refs: [first.id] },
+      { label: "另一组记录", value: Number.MAX_VALUE / 2, refs: [second.id] },
+    ],
+  };
+  m.diagrams = [chart];
+  assert.deepEqual(validate(m, [...original, first.quote, second.quote].join("\n")), []);
+  const widths = html => [...html.matchAll(/<rect width="([^"]+)"/gu)].map(match => Number(match[1]));
+  const html = renderHtml(m, template);
+  assert.deepEqual(widths(html), [100, 50]);
+  assert.match(html, /class="bar-chart"/u);
+  assert.match(html, /<svg[^>]*aria-hidden="true"/u);
+  assert.match(html, new RegExp(`<span>${label}</span><span class="bar-value">[^<]*${unit} [^]*?href="#src-${first.id}"`, "u"));
+  assert.doesNotMatch(html, /width="Infinity"|<text[^>]*>/u);
+  assert.match(renderMarkdown(m), new RegExp(`evidence\\.md#src-${second.id}`, "u"));
+
+  chart.items[0].value = Number.MIN_VALUE;
+  chart.items[1].value = Number.MIN_VALUE * 2;
+  assert.deepEqual(widths(renderHtml(m, template)), [50, 100]);
+  chart.items[0].value = 0;
+  chart.items[1].value = 0;
+  assert.deepEqual(widths(renderHtml(m, template)), [0, 0]);
+});
