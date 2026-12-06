@@ -32,4 +32,4 @@ Each failed or unresolved check needs a finding such as:
 
 Paths name existing model fields or `main`, `quick` or `sourceText`. Failures block output. Use unresolved only where checking depends on unavailable information or where the original is ambiguous. Set audit status to `needs-review` with a brief reader-facing warning. Use unresolved coverage for partial sources. Known gaps and faithfully described conflicts can still pass semantic review.
 
-Run `node scripts/render.mjs model.json --source source.txt --check` for a JSON result. A failed check exits 1 and returns diagnostic paths and messages. Use `--out new-directory` in place of `--check` to render.
+Run `node scripts/render.mjs model.json --source source.txt --check` for a JSON result. A failed check exits 1 and returns diagnostic stages, paths and messages. Distinguish a malformed model (`structure`), a deterministic content limit or duplicate (`budget`) and a failure reported by the Agent review (`semantic`). Use `--out new-directory` in place of `--check` to render.

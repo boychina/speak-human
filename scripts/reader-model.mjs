@@ -31,7 +31,7 @@ function validFindingPath(model, path) {
   });
 }
 
-function validateReview(model, bad) {
+function validateReview(model, bad, semanticFailure) {
   const review = model.audit?.semantic;
   if (!object(review) || !object(review.checks) || !Array.isArray(review.findings)) {
     bad("audit.semantic", "provide checks and findings after comparing the final model with the source");
@@ -50,7 +50,9 @@ function validateReview(model, bad) {
       continue;
     }
     issueCounts.set(check, (issueCounts.get(check) ?? 0) + 1);
-    if (review.checks[check] === "fail") bad(finding.path, `${check}: ${finding.reason}; repair: ${finding.repair}`);
+    if (review.checks[check] === "fail") {
+      semanticFailure(finding.path, `${check}: ${finding.reason}; repair: ${finding.repair}`);
+    }
   }
   for (const check of semanticChecks) {
     const value = review.checks[check];
@@ -71,7 +73,7 @@ function validateReview(model, bad) {
   }
 }
 
-export function validateReaderV2(model, anchors, validateRefs, bad) {
+export function validateReaderV2(model, anchors, validateRefs, bad, semanticFailure) {
   if (!documentTypes.includes(model.documentType)) {
     bad("documentType", `choose ${documentTypes.join(", ")}`);
   }
@@ -133,7 +135,7 @@ export function validateReaderV2(model, anchors, validateRefs, bad) {
   for (const [id, { item, path }] of items) {
     if (item.status === "conflicting" && !disputedItems.has(id)) bad(path + ".status", "link the disputed item in conflicts with evidence from both positions");
   }
-  validateReview(model, bad);
+  validateReview(model, bad, semanticFailure);
 }
 
 const statusLabels = {

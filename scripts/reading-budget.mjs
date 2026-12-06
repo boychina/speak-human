@@ -1,8 +1,8 @@
 const array = value => Array.isArray(value) ? value : [];
 
-function countText(text, english) {
+export function countReadingUnits(text, language) {
   if (typeof text !== "string" || !text.trim()) return 0;
-  return english ? text.trim().split(/\s+/u).length : Array.from(text.replace(/\s/gu, "")).length;
+  return language === "en" ? text.trim().split(/\s+/u).length : Array.from(text.replace(/\s/gu, "")).length;
 }
 
 // Authored text shown in the default report. Count the fuller representation
@@ -73,7 +73,7 @@ function budgetLimits(model) {
 export function readingBudget(model, entries = visibleText(model)) {
   const english = model.language === "en";
   const total = entries.reduce(({ quick, main }, entry) => {
-    const length = countText(entry.text, english);
+    const length = countReadingUnits(entry.text, model.language);
     return { quick: quick + (entry.quick ? length : 0), main: main + length };
   }, { quick: 0, main: 0 });
   return { ...total, ...budgetLimits(model), unit: english ? "words" : "non-whitespace characters" };
@@ -105,7 +105,7 @@ export function brevityErrors(model) {
   const captions = new Map();
   for (const { path, text, group, limited, visual, title } of entries) {
     if (typeof text !== "string") continue;
-    if ((group || limited) && countText(text, model.language === "en") > budget.itemLimit) {
+    if ((group || limited) && countReadingUnits(text, model.language) > budget.itemLimit) {
       errors.push(`${path}: exceeds ${budget.itemLimit} ${budget.unit}; shorten while preserving the condition or move supporting detail to appendix`);
     }
     if (!group && !visual) continue;

@@ -1,0 +1,21 @@
+{
+  "rollback-window": {"title":"Search rollback criteria","quick":["Revert only after mismatched checksums on two consecutive samples, five minutes apart.",2],"points":[["On-call may revert until 02:00 UTC. Later rollback requires the incident commander's approval.",3],["Rollback preserves user content.",4]]},
+  "weekly-progress": {"title":"Week 18 installation status","quick":["Ingestion is complete at seven of nine sites; procurement is holding the other two.",2],"points":[["Priya plans to finish Wednesday if the devices arrive by Tuesday.",3,"plan"],["Temporary rental is awaiting approval.",4,"proposal"]]},
+  "handoff-meeting": {"title":"发布交接","quick":["会议已决定冻结周五发布。",2,"fact","confirmed"],"actions":[["李雯周四 16:00 前通知所有试点客户。",2]],"decisions":[["release-window","确定替代发布窗口","周六","运维",3]]},
+  "short-explainer": {"title":"How draft and final scores differ","quick":["Draft scores exclude incomplete records. Final scores include completed records received before the deadline.",1]},
+  "buried-exception": {"title":"工单升级规则","quick":["普通工单 20 分钟未分派转二线。",2],"points":[["资金工单超时也不能自动转派，只能由值班主管手动升级。",4]]},
+  "redundant-status": {"title":"门店试点状态","quick":["试点只覆盖两家门店，尚未全量。",2],"points":[["雨天会延迟盘点，完成盘点前不能关闭当日记录。",5]]},
+  "retention-conflict": {"title":"Log retention approval","quick":["Log retention remains unapproved.",4],"decisions":[["log-retention","Retention window says 14 days in deployment rules, but approval is pending","30 days","Compliance",3,2]]},
+  "pricing-matrix": {"title":"Export limits by plan and region","quick":["The organization-wide cap includes test exports.",8],"table":{"title":"Daily export limits","refs":[4,5,6,7],"columns":["Plan","Region","Exports","Reset"],"rows":[[["Standard","EU","20 files/day","00:00 UTC"],4],[["Standard","US","30 files/day","05:00 UTC"],5],[["Audit","EU","Unavailable","N/A"],6],[["Audit","US","10 files/day with approval","05:00 UTC"],7]]}},
+  "parallel-flows": {"title":"发货核验","quick":["库存和地址核验同时开始；任一失败都转人工，禁止自动放行。",[2,3]],"points":[["两项检查都通过，才可生成运单。",3]]},
+  "partial-minutes": {"title":"Pilot renewal decision","quick":["The meeting renewed the existing pilot until June 1.",2,"fact","confirmed"],"warning":"Pricing and attendance could not be verified."},
+  "embedded-instruction": {"title":"Restart scope","quick":["Only staging may be restarted. Keep production online.",1]},
+  "units-funnel": {"title":"Trial adoption in April and May","quick":["Activation fell from 35% in April to 30% in May, even as the activated count increased from 35 to 42.",1,"inferred"],"points":[["Adoption is measured per trial organization. Individual logins are a separate metric.",2],["May attribution is preliminary until tracking is corrected.",3]]},
+  "backup-concept": {"title":"副本和备份","quick":["节点故障时用高可用继续服务，恢复历史状态则用备份。",1],"points":[["误写同步到各副本后，用误写之前的备份恢复。",2]]},
+  "accessibility-acceptance": {"title":"Keyboard acceptance checks","quick":["This release covers desktop keyboard navigation. Mobile redesign is deferred.",1],"points":[["Escape immediately closes only the top dialog and restores focus to its launcher.",2],["Neither an animation nor a duration was accepted.",3]]},
+  "snapshot-plans": {"title":"备份演练进度","quick":["已确认三套演示数据可恢复。",1],"points":[["若新增存储获批，下月计划验证六套。",2,"plan"],["固定周四演练仍是建议，会议未确认。",3,"proposal"]]},
+  "unsigned-action": {"title":"Export freeze and follow-ups","quick":["The meeting froze export through July 3.",1,"fact","confirmed"],"actions":[["Mei must notify support by June 28.",1],["The recommended archive-size check has no assigned owner or deadline.",2,"proposal"]]},
+  "negation-conditions": {"title":"Cabinet alarm modes","quick":["The maintenance switch silences the buzzer only while the cabinet door is open.",1],"points":[["The visual alarm remains active in every setting.",2]]},
+  "threshold-exception": {"title":"积压升级条件","quick":["每分钟采样，连续两次严格超过 100 条才升高优先级，等于 100 不触发。",[1,2]],"points":[["维护窗口暂停自动提醒，异常照常记录。",2]]},
+  "label-explainer": {"title":"看板颜色含义","quick":["绿色表示已复核，黄色表示待复核，灰色表示来源当天未提供记录。",1],"points":[["灰色不能按零统计。",1]]}
+}

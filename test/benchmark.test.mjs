@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { checkModels, loadCorpus, prepare, score, sourceFor } from "../evals/benchmark.mjs";
+import { preparePilot } from "../evals/pilot.mjs";
+import { regressionCases } from "../evals/regression.mjs";
 import { renderEvidence, renderHtml, renderMarkdown, validate } from "../scripts/core.mjs";
 
 const cases = await loadCorpus();
@@ -96,4 +98,54 @@ test("artifact scores report retention, duplication, visual accuracy and pending
   assert.equal(arms.C.pendingRecall, 1);
   assert.equal(arms.A.hallucinations, null);
   assert.throws(() => score(cases, { mode: "artifact", observations: [{ ...row, duplicateUnits: 5 }] }), /invalid artifact/);
+});
+
+test("all 20 hand-authored regression models validate and render three outputs", async () => {
+  const candidates = await regressionCases();
+  assert.equal(candidates.length, 20);
+  const template = await readFile(new URL("../templates/report.html", import.meta.url), "utf8");
+  for (const { fixture, model, source } of candidates) {
+    assert.deepEqual(validate(model, source), [], fixture.id);
+    const report = renderMarkdown(model);
+    const html = renderHtml(model, template);
+    const evidence = renderEvidence(model);
+    const links = [...report.matchAll(/\]\(evidence\.md#(src-[a-z0-9-]+)\)/g)];
+    assert.ok(links.length, fixture.id);
+    for (const [, id] of links) assert.match(evidence, new RegExp(`id="${id}"`));
+    assert.match(html, /<details><summary>/);
+    if (fixture.visual === "none") assert.equal(model.diagrams.length, 0, fixture.id);
+    if (fixture.partial) assert.match(html, /Source coverage is partial/);
+    assert.deepEqual(model.decisions.map(({ id }) => id), fixture.pending ?? [], fixture.id);
+  }
+});
+
+test("pilot packets rotate each source across A/B/C and keep assignments private", async () => {
+  const root = await mkdtemp(join(tmpdir(), "speak-human-pilot-"));
+  try {
+    const directory = join(root, "pilot");
+    const result = await preparePilot(directory);
+    assert.deepEqual(result, { directory, cases: 20, groups: 3, packets: 60 });
+    const assignments = JSON.parse(await readFile(join(directory, "assignments.json"), "utf8"));
+    const lengths = JSON.parse(await readFile(join(directory, "artifact-lengths.json"), "utf8"));
+    assert.equal(lengths.length, cases.length);
+    const example = lengths.find(({ caseId }) => caseId === "account-clarification");
+    assert.equal(example.C, 167);
+    assert.ok(lengths.find(({ caseId }) => caseId === "buried-exception").A > 8000);
+    for (const { id } of cases) {
+      const trials = assignments.filter(({ caseId }) => caseId === id);
+      assert.deepEqual(trials.map(trial => trial.condition).sort(), ["A", "B", "C"]);
+      assert.equal(new Set(trials.map(({ group }) => group)).size, 3);
+      for (const trial of trials) {
+        const run = `${String(trial.order).padStart(2, "0")}-${id}`;
+        const packet = join(directory, "reader-packets", trial.group, run);
+        const questions = JSON.parse(await readFile(join(packet, "questions.json"), "utf8"));
+        assert.ok(!Object.hasOwn(questions, "condition"));
+        assert.ok(questions.questions.every(q => !Object.hasOwn(q, "answer")));
+        const report = await readFile(join(packet, questions.document), "utf8");
+        if (trial.condition === "C") assert.match(report, /<!doctype html>/i);
+      }
+    }
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
 });

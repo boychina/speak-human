@@ -160,11 +160,21 @@ test("CLI check mode reports structured budget and errors without writing files"
     await writeFile(args[1], JSON.stringify(m));
     const failure = spawnSync(process.execPath, args, { encoding: "utf8" });
     assert.equal(failure.status, 1, failure.stderr);
-    assert.ok(JSON.parse(failure.stdout).diagnostics.some(d => d.path === "overview.text"));
+    const result = JSON.parse(failure.stdout);
+    assert.equal(result.structuralValidation, "passed");
+    assert.equal(result.qualityValidation, "failed");
+    assert.ok(result.diagnostics.some(d => d.stage === "budget" && d.path === "overview.text"));
+    const reviewed = makeV2();
+    reviewed.audit.semantic.checks.redundancy = "fail";
+    reviewed.audit.semantic.findings.push({ check: "redundancy", path: "overview", reason: "There is a paraphrase", repair: "Remove the repeated clause" });
+    await writeFile(args[1], JSON.stringify(reviewed));
+    const blocked = spawnSync(process.execPath, args, { encoding: "utf8" });
+    assert.equal(blocked.status, 1);
+    assert.deepEqual(JSON.parse(blocked.stdout).diagnostics.map(d => [d.stage, d.path]), [["semantic", "overview"]]);
     await writeFile(args[1], "{");
     const malformed = spawnSync(process.execPath, args, { encoding: "utf8" });
     assert.equal(malformed.status, 1);
-    assert.deepEqual(JSON.parse(malformed.stdout).diagnostics, [{ path: "model", message: "expected valid JSON" }]);
+    assert.deepEqual(JSON.parse(malformed.stdout).diagnostics, [{ stage: "structure", path: "model", message: "expected valid JSON" }]);
     assert.deepEqual(await readdir(dir), ["model.json"]);
   } finally {
     await rm(dir, { recursive: true, force: true });

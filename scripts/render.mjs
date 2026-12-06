@@ -1,7 +1,7 @@
 import { readFile, mkdir, lstat, open, unlink } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { parseArgs } from "node:util";
-import { validate, readingBudget, renderHtml, renderMarkdown, renderEvidence } from "./core.mjs";
+import { inspectReader, readingBudget, renderHtml, renderMarkdown, renderEvidence } from "./core.mjs";
 
 const usage = "Usage: node scripts/render.mjs model.json --source source.txt (--check | --out new-output-dir)";
 
@@ -52,13 +52,20 @@ async function writeReports(directory, reports) {
   return paths;
 }
 
-function validationFailure(errors, check) {
-  if (!check) throw Error("Validation failed:\n" + errors.join("\n"));
-  const diagnostics = errors.map(error => {
+function validationFailure(groups, check) {
+  const diagnostics = Object.entries(groups).flatMap(([stage, errors]) => errors.map(error => {
     const split = error.indexOf(":");
-    return { path: error.slice(0, split), message: error.slice(split + 1).trim() };
-  });
-  console.log(JSON.stringify({ structuralValidation: "failed", diagnostics }));
+    return { stage, path: error.slice(0, split), message: error.slice(split + 1).trim() };
+  }));
+  if (!check) {
+    const errors = diagnostics.map(({ stage, path, message }) => `[${stage}] ${path}: ${message}`);
+    throw Error("Validation failed:\n" + errors.join("\n"));
+  }
+  console.log(JSON.stringify({
+    structuralValidation: groups.structure.length ? "failed" : "passed",
+    qualityValidation: "failed",
+    diagnostics,
+  }));
   process.exitCode = 1;
 }
 
@@ -69,13 +76,14 @@ async function main() {
   try {
     model = JSON.parse(raw);
   } catch {
-    return validationFailure(["model: expected valid JSON"], args.check);
+    return validationFailure({ structure: ["model: expected valid JSON"], budget: [], semantic: [] }, args.check);
   }
-  const errors = validate(model, source);
-  if (errors.length) return validationFailure(errors, args.check);
+  const findings = inspectReader(model, source);
+  if (Object.values(findings).some(group => group.length)) return validationFailure(findings, args.check);
 
   const summary = {
     structuralValidation: "passed",
+    qualityValidation: "passed",
     semanticReview: model.audit.status,
     readingBudget: readingBudget(model),
   };

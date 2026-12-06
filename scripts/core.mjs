@@ -3,13 +3,16 @@ import { evidenceRefs, statusLabel, validateReaderV2 } from "./reader-model.mjs"
 
 function normalize(s){return s.replace(/\r\n?/g,"\n").replace(/\s+/gu," ").trim()}
 
-function validate(m,sourceText){
-  const errors=[], bad=(p,msg)=>errors.push(`${p}: ${msg}`);
+function inspectReader(m, sourceText) {
+  const structure = [];
+  const semantic = [];
+  const bad = (path, message) => structure.push(`${path}: ${message}`);
+  const semanticFailure = (path, message) => semantic.push(`${path}: ${message}`);
   const obj=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
   const str=(x,p)=>{if(typeof x!=="string"||!x.trim()){bad(p,"expected non-empty string");return false}return true};
   const arr=(x,p)=>{if(!Array.isArray(x)){bad(p,"expected array");return []}return x};
   const id=(x,p)=>{if(typeof x!=="string"||!/^[a-z][a-z0-9-]{0,39}$/.test(x)){bad(p,"invalid ID");return false}return true};
-  if(!obj(m))return ["model: expected object"];
+  if (!obj(m)) return { structure: ["model: expected object"], budget: [], semantic };
   if(![1,2].includes(m.version))bad("version","expected 1 or 2");
   str(m.title,"title");
   if(!["zh-CN","en"].includes(m.language))bad("language","expected zh-CN or en");
@@ -53,8 +56,13 @@ function validate(m,sourceText){
       for(const n of nodes){if(!obj(n)||n===a||n===b)continue;const ax=a.col*230,ay=a.row*105,bx=b.col*230,by=b.row*105,nx=n.col*230,ny=n.row*105;const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,((nx-ax)*dx+(ny-ay)*dy)/(dx*dx+dy*dy)));if(Math.abs(ax+t*dx-nx)<110&&Math.abs(ay+t*dy-ny)<34)bad(q,"edge passes through unrelated node; change layout")}
     }if(e.label!==undefined){str(e.label,q+".label");if(typeof e.label==="string"&&Array.from(e.label).length>12)bad(q+".label","use short label")}refs(e.refs,q+".refs")});
   });
-  if (m.version === 2) validateReaderV2(m, aa, refs, bad);
-  return errors.concat(brevityErrors(m));
+  if (m.version === 2) validateReaderV2(m, aa, refs, bad, semanticFailure);
+  return { structure, budget: brevityErrors(m), semantic };
+}
+
+function validate(model, sourceText) {
+  const { structure, budget, semantic } = inspectReader(model, sourceText);
+  return [...structure, ...budget, ...semantic];
 }
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -151,4 +159,4 @@ function renderEvidence(m){
  return `# ${l.appendix}\n\n${e(m.title)}\n\n${m.details.length?`## ${l.details}\n\n${m.details.map(c=>`- ${markdownStatus(m, c)}${e(c.text)} ${refs(cite(c))}`).join("\n")}\n\n`:""}${other.length?`## ${l.other}\n\n${other.map(d=>`- ${markdownStatus(m, d)}${e(d.text)}：${e(d.proposal)}（${e(d.owner)}；${l.proposal}） ${refs(cite(d))}`).join("\n")}\n\n`:""}${diagrams?`## ${l.fallback}\n\n${diagrams}`:""}## ${l.evidence}\n\n${m.anchors.map((a,i)=>`<a id="src-${a.id}"></a>\n- [${i+1}] ${e(a.location)} · ${l.line} ${a.startLine}–${a.endLine}: ${e(a.quote)}`).join("\n\n")}\n\n${m.audit.notes.length?`## ${l.audit}\n\n${m.audit.notes.map(n=>`- ${e(n)}`).join("\n")}\n\n`:""}${l.generated}\n`;
 }
 
-export { validate, readingBudget, renderHtml, renderMarkdown, renderEvidence };
+export { inspectReader, validate, readingBudget, renderHtml, renderMarkdown, renderEvidence };
