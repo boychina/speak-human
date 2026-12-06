@@ -1,0 +1,138 @@
+import { createHash } from "node:crypto";
+import { readFile, readdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { corpusDigest, loadCorpus, median, score } from "./benchmark.mjs";
+
+const conditions = ["A", "B", "C"];
+const readerCode = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/u;
+
+function validatedReplies(cases, study, responses) {
+  if (typeof study?.studyId !== "string" || !study.studyId || !Array.isArray(study.assignments)) {
+    throw Error("Provide the study.json generated with the reader packets");
+  }
+  if (study.corpusDigest !== corpusDigest(cases)) throw Error("Study uses a different reference corpus");
+  if (!Array.isArray(responses) || !responses.length) throw Error("No submitted reader replies");
+  const fixtures = new Map(cases.map(fixture => [fixture.id, fixture]));
+  const keyFor = (group, caseId) => JSON.stringify([group, caseId]);
+  const assignments = new Map();
+  for (const row of study.assignments) {
+    const key = keyFor(row.group, row.caseId);
+    if (typeof row.group !== "string" || !row.group || !fixtures.has(row.caseId) ||
+        !conditions.includes(row.condition) || assignments.has(key)) throw Error("Invalid or duplicate study assignment");
+    assignments.set(key, row.condition);
+  }
+
+  const visited = new Map();
+  return responses.map(reply => {
+    if (reply?.studyId !== study.studyId) throw Error("Reply belongs to a different study");
+    const { caseId, group, participant, seconds, answers } = reply;
+    const condition = assignments.get(keyFor(group, caseId));
+    if (!condition) throw Error("Reply is not assigned to this group: " + String(caseId));
+    if (typeof participant !== "string" || !readerCode.test(participant)) throw Error("Invalid anonymous participant code");
+    if (!Number.isFinite(seconds) || seconds <= 0) throw Error("Reply requires positive elapsed seconds: " + caseId);
+
+    if (!visited.has(participant)) visited.set(participant, { group, cases: new Set() });
+    const reader = visited.get(participant);
+    if (reader.group !== group) throw Error("Use one group per reader");
+    if (reader.cases.has(caseId)) throw Error("Repeated case for one reader: " + caseId);
+    reader.cases.add(caseId);
+
+    const fixture = fixtures.get(caseId);
+    if (!answers || Object.keys(answers).length !== fixture.gold.length ||
+        fixture.gold.some(({ id }) => !Object.hasOwn(answers, id) || typeof answers[id] !== "string" || answers[id].length > 8000)) {
+      throw Error("Provide one answer per question, allowing blanks: " + caseId);
+    }
+    const items = fixture.gold.map(({ id, question, answer }) => ({
+      id, question, reference: answer, response: answers[id],
+    }));
+    const id = createHash("sha256").update(JSON.stringify([
+      study.studyId, caseId, group, participant, seconds, items.map(item => item.response),
+    ])).digest("hex").slice(0, 24);
+    return { id, caseId, condition, participant, seconds, items };
+  });
+}
+
+export function prepareGrading(cases, study, responses) {
+  const replies = validatedReplies(cases, study, responses)
+    .map(({ id, caseId, items }) => ({ id, caseId, items, correctAnswers: null }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  return { studyId: study.studyId, replies };
+}
+
+export function scoreStudy(cases, study, responses, grading) {
+  const replies = validatedReplies(cases, study, responses);
+  if (grading?.studyId !== study.studyId || !Array.isArray(grading.replies)) throw Error("Provide grading for this study");
+  const grades = new Map(grading.replies.map(row => [row.id, row.correctAnswers]));
+  if (grading.replies.length !== replies.length || grades.size !== replies.length || replies.some(row => !grades.has(row.id))) {
+    throw Error("Provide one grade for every collected reply");
+  }
+  const observations = replies.map(({ id, caseId, condition, participant, seconds, items }) => {
+    const correctAnswers = grades.get(id);
+    if (!Array.isArray(correctAnswers)) throw Error("Reply is ungraded: " + id);
+    const eligible = new Set(items.filter(item => item.response.trim()).map(item => item.id));
+    if (correctAnswers.some(question => !eligible.has(question))) throw Error("Cannot mark a blank or unknown answer correct: " + id);
+    return { caseId, condition, participant, seconds, correctAnswers };
+  });
+
+  const coverage = cases.map(({ id }) => ({
+    caseId: id,
+    ...Object.fromEntries(conditions.map(condition => [condition,
+      observations.filter(row => row.caseId === id && row.condition === condition).length])),
+  }));
+  const sharedCases = coverage.filter(row => conditions.every(condition => row[condition] > 0));
+  const comparison = Object.fromEntries(conditions.map(condition => {
+    const perCase = sharedCases.map(({ caseId }) => {
+      const rows = observations.filter(row => row.caseId === caseId && row.condition === condition);
+      const questions = cases.find(fixture => fixture.id === caseId).gold.length;
+      return {
+        seconds: median(rows.map(row => row.seconds)),
+        accuracy: rows.reduce((sum, row) => sum + row.correctAnswers.length, 0) / (rows.length * questions),
+      };
+    });
+    return [condition, {
+      medianCaseSeconds: median(perCase.map(row => row.seconds)),
+      meanCaseAccuracy: perCase.length ? perCase.reduce((sum, row) => sum + row.accuracy, 0) / perCase.length : null,
+    }];
+  }));
+  const readers = new Set(observations.map(row => row.participant));
+  return {
+    ...score(cases, { mode: "human", observations }),
+    study: {
+      studyId: study.studyId, readers: readers.size, matchedCases: sharedCases.length, coverage, comparison,
+      taskTimeReductionVsOriginal: sharedCases.length ? 1 - comparison.C.medianCaseSeconds / comparison.A.medianCaseSeconds : null,
+      accuracyDifferenceVsSummary: sharedCases.length ? comparison.C.meanCaseAccuracy - comparison.B.meanCaseAccuracy : null,
+    },
+  };
+}
+
+async function readJson(path) {
+  const raw = await readFile(path, "utf8");
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw Error("Invalid JSON: " + path);
+  }
+}
+
+async function main() {
+  const [command, manifest, responsesDir, gradingPath, ...extra] = process.argv.slice(2);
+  if (!["collect", "score"].includes(command) || !manifest || !responsesDir || !gradingPath || extra.length) {
+    throw Error("Usage: node evals/human.mjs collect|score study.json responses-dir grading.json");
+  }
+  const [cases, study, files] = await Promise.all([loadCorpus(), readJson(manifest), readdir(responsesDir, { withFileTypes: true })]);
+  const paths = files.filter(entry => entry.isFile() && entry.name.endsWith(".json")).map(entry => join(responsesDir, entry.name));
+  const responses = await Promise.all(paths.map(readJson));
+  if (command === "collect") {
+    const grading = prepareGrading(cases, study, responses);
+    await writeFile(gradingPath, JSON.stringify(grading, null, 2) + "\n", { flag: "wx" });
+    console.log(JSON.stringify({ replies: grading.replies.length, grading: gradingPath }));
+  } else {
+    const grading = await readJson(gradingPath);
+    console.log(JSON.stringify(scoreStudy(cases, study, responses, grading), null, 2));
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch(error => { console.error(error.message); process.exitCode = 1; });
+}

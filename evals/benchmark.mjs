@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -27,6 +28,10 @@ export async function loadCorpus() {
       typeof repeat.line !== "string")) throw Error(id + ": invalid long-source section");
   }
   return cases;
+}
+
+export function corpusDigest(cases) {
+  return createHash("sha256").update(JSON.stringify(cases)).digest("hex");
 }
 
 export function sourceFor(fixture) {
@@ -93,6 +98,13 @@ function validCounts(part, whole) {
   return natural(part) && natural(whole) && part <= whole;
 }
 
+export function median(values) {
+  if (!values.length) return null;
+  const ordered = values.slice().sort((a, b) => a - b);
+  const middle = Math.floor(ordered.length / 2);
+  return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
+}
+
 export function score(cases, submission) {
   const { mode, observations } = submission;
   const human = mode === "human";
@@ -128,9 +140,7 @@ export function score(cases, submission) {
     const casesSeen = new Set(group.map(({ fixture }) => fixture.id)).size;
     const gold = total(group, ({ fixture }) => fixture.gold.length);
     if (human) {
-      const seconds = group.map(({ row }) => row.seconds).sort((a, b) => a - b);
-      const middle = Math.floor(seconds.length / 2);
-      const medianSeconds = !seconds.length ? null : seconds.length % 2 ? seconds[middle] : (seconds[middle - 1] + seconds[middle]) / 2;
+      const medianSeconds = median(group.map(({ row }) => row.seconds));
       const correct = total(group, ({ row }) => row.correctAnswers.length);
       return { observations, casesSeen, medianSeconds, correct, questions: gold, accuracy: ratio(correct, gold) };
     }

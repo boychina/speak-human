@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="{{lang}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src blob: file:; base-uri 'none'; form-action 'none'">
+<title>{{title}}</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+  body { margin: 0 auto; max-width: 90rem; padding: 1rem; }
+  h1 { font-size: 1.4rem; margin-block: 0 0.75rem; }
+  [hidden] { display: none !important; }
+  .columns { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; }
+  iframe { width: 100%; height: 70vh; min-height: 24rem; border: 1px solid GrayText; box-sizing: border-box; }
+  label { display: block; }
+  label + label { margin-top: 0.85rem; }
+  textarea, input, button { font: inherit; }
+  textarea { display: block; width: 100%; box-sizing: border-box; }
+  button { padding: 0.35rem 0.7rem; margin-top: 0.85rem; }
+  @media (max-width: 52rem) {
+    .columns { grid-template-columns: 1fr; }
+    iframe { min-height: 16rem; height: 45vh; }
+  }
+</style>
+<body>
+<h1>{{title}}</h1>
+<p>{{task}}</p>
+<form id="intro">
+  <p>{{directions}}</p>
+  <label>{{reader}} <input name="participant" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" maxlength="32" autocomplete="off"></label>
+  <button>{{start}}</button>
+</form>
+<div class="columns" id="trial" hidden>
+  <iframe title="{{material}}" sandbox="allow-same-origin"></iframe>
+  <form id="answers">
+    {{questions}}
+    <button>{{finish}}</button>
+  </form>
+</div>
+<div id="complete" hidden>
+  <p role="status">{{completed}}</p>
+  <button id="save" type="button">{{save}}</button>
+</div>
+<script type="application/json" id="task">{{taskData}}</script>
+<script type="application/json" id="material">{{documentData}}</script>
+<script>
+  const task = JSON.parse(document.querySelector("#task").textContent);
+  const intro = document.querySelector("#intro");
+  const trial = document.querySelector("#trial");
+  const answers = document.querySelector("#answers");
+  const complete = document.querySelector("#complete");
+  let participant, started, response;
+  intro.addEventListener("submit", event => {
+    event.preventDefault();
+    if (started !== undefined) return;
+    participant = new FormData(intro).get("participant");
+    const material = JSON.parse(document.querySelector("#material").textContent);
+    const frame = trial.querySelector("iframe");
+    frame.src = material === null ? "./read.html" : URL.createObjectURL(new Blob([material], { type: "text/html;charset=utf-8" }));
+    started = performance.now();
+    intro.hidden = true;
+    trial.hidden = false;
+    trial.querySelector("iframe").focus();
+  });
+  function download() {
+    const file = new Blob([JSON.stringify(response, null, 2) + "\n"], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = [task.group, task.caseId, participant].join("-") + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  answers.addEventListener("submit", event => {
+    event.preventDefault();
+    if (started === undefined || response) return;
+    const seconds = Math.max(1, Math.round(performance.now() - started)) / 1000;
+    const fields = new FormData(answers);
+    response = {
+      studyId: task.studyId, caseId: task.caseId, group: task.group, participant, seconds,
+      answers: Object.fromEntries(task.questions.map(({ id }) => [id, fields.get(id).trim()])),
+    };
+    trial.hidden = true;
+    complete.hidden = false;
+    document.querySelector("#save").focus();
+    download();
+  });
+  document.querySelector("#save").addEventListener("click", download);
+</script>
+</body>
+</html>

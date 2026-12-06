@@ -1,9 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { renderHtml, validate } from "../scripts/core.mjs";
 import { countReadingUnits, readingBudget } from "../scripts/reading-budget.mjs";
+import { corpusDigest } from "./benchmark.mjs";
 import { regressionCases } from "./regression.mjs";
+import { readerGuide, renderReadingTask } from "./reading-task.mjs";
 
 const conditions = ["A", "B", "C"];
 
@@ -14,10 +17,11 @@ function authoredSourceText(source) {
 }
 
 export async function preparePilot(directory) {
-  const [cases, baselinesRaw, template] = await Promise.all([
+  const [cases, baselinesRaw, template, taskTemplate] = await Promise.all([
     regressionCases(),
     readFile(new URL("./pilot-summaries.json", import.meta.url), "utf8"),
     readFile(new URL("../templates/report.html", import.meta.url), "utf8"),
+    readFile(new URL("./task.html", import.meta.url), "utf8"),
   ]);
   const summaries = JSON.parse(baselinesRaw);
   for (const { fixture, model, source } of cases) {
@@ -30,6 +34,7 @@ export async function preparePilot(directory) {
   const groups = join(directory, "reader-packets");
   await mkdir(groups);
   const assignments = [];
+  const studyId = randomUUID();
   const variantCounts = new Map();
   const firstConditions = new Map();
   const startConditions = cases.map(({ fixture }) => {
@@ -57,15 +62,21 @@ export async function preparePilot(directory) {
       const document = condition === "C" ? "read.html" : "read.md";
       await Promise.all([
         writeFile(join(packet, document), content, { flag: "wx" }),
+        writeFile(join(packet, "task.html"), renderReadingTask(taskTemplate, fixture, {
+          group, studyId, text: content, isReport: condition === "C",
+        }), { flag: "wx" }),
         writeFile(join(packet, "questions.json"), JSON.stringify({
           caseId: fixture.id, task: fixture.task, language: fixture.language, document, questions,
         }, null, 2) + "\n", { flag: "wx" }),
       ]);
       assignments.push({ group, order: order + 1, caseId: fixture.id, condition });
     }
+    await writeFile(join(path, "index.html"), readerGuide(assignments.filter(row => row.group === group)), { flag: "wx" });
   }
 
   await writeFile(join(directory, "assignments.json"), JSON.stringify(assignments, null, 2) + "\n", { flag: "wx" });
+  const study = { studyId, corpusDigest: corpusDigest(cases.map(({ fixture }) => fixture)), assignments };
+  await writeFile(join(directory, "study.json"), JSON.stringify(study, null, 2) + "\n", { flag: "wx" });
   const lengths = cases.map(({ fixture, model, source }) => {
     const { unit, main } = readingBudget(model);
     return {

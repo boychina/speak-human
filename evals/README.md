@@ -14,9 +14,24 @@ node evals/pilot.mjs /path/to/new-pilot-dir
 
 The first command generates `original.md` and `questions.json` per case. Gold answers stay in the corpus. Run locally with synthetic or authorized inputs. For condition A, use the original. For B, give the same model the same source and task and ask for an ordinary concise summary without Reader instructions. For C, use the project Skill and share the rendered brief with its appendix. Store C models as `<caseId>.json` in the model directory. Keep the prompts, model/version and report formats consistent across runs. The structural check validates candidate models and reports each missing or failed case. The [requirements example](../examples/requirements/model.json) is a committed C regression fixture, authored alongside the reference.
 
-The regression command renders all 20 hand-authored C fixtures, preserving the model, source, HTML, report Markdown and evidence Markdown. It is a reproducible rendering and validation check. The pilot command packages A original text, B ordinary summaries and C offline HTML into three counterbalanced groups of 20 tasks. It rotates order between groups. Give each reader one group from `reader-packets/`; keep `assignments.json` and `artifact-lengths.json` private. The latter records authored text lengths in each arm. The B summaries and C models were authored in the same development session and were exposed to the reference. Use these packets for an exploratory pilot. For a formal comparison, generate fresh outputs without gold access and keep graders independent.
+The regression command renders all 20 hand-authored C fixtures, preserving the model, source, HTML, report Markdown and evidence Markdown. It is a reproducible rendering and validation check. The pilot command packages A original text, B ordinary summaries and C offline HTML into three counterbalanced groups of 20 tasks. It rotates order between groups. Give each reader one group from `reader-packets/`; keep `study.json`, `assignments.json`, and `artifact-lengths.json` with the organiser. The latter records authored text lengths in each arm. The B summaries and C models were authored in the same development session and were exposed to the reference. Use these packets for an exploratory pilot. For a formal comparison, generate fresh outputs without gold access and keep graders independent.
 
 Use the same questions across conditions. Randomize conditions across readers, counterbalance by document type, and give each reader a source only once. Hide condition labels from graders where possible. Record human observations and artifact grading in separate files. Report counts, case coverage and uncertainty before comparing scores.
+
+## Run the offline reader pilot
+
+1. Generate a fresh pilot with `node evals/pilot.mjs /path/to/new-pilot-dir`. Keep the generated study manifest and use the same reference corpus throughout the run.
+2. Give each reader an anonymous code and the folder for one assigned group. Their entry point is `index.html`. Ask them to follow its task order. The material and questions appear when the reader starts. Finishing freezes elapsed time and downloads a JSON reply. Keep only replies from completed tasks; record dropouts separately. The packets work locally in Chrome.
+3. Put the returned JSON files in a local directory. Build a grading packet, then give only that packet to the grader. It contains questions, references and answers with opaque reply IDs. Reader aliases, group labels and timings stay with the organiser.
+
+```sh
+node evals/human.mjs collect /path/to/pilot/study.json /path/to/replies /path/to/grading.json
+node evals/human.mjs score /path/to/pilot/study.json /path/to/replies /path/to/graded.json
+```
+
+Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator and cannot be marked correct. The scorer rejects responses from other studies, repeat exposure, changed responses and missing grades. Keep participant responses and grades outside Git.
+
+The results include counts, time and accuracy per arm and case coverage. The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
 
 ## Observation format
 

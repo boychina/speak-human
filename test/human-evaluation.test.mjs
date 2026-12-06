@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { corpusDigest, loadCorpus } from "../evals/benchmark.mjs";
+import { preparePilot } from "../evals/pilot.mjs";
+
+const cases = await loadCorpus();
+const assignments = ["A", "B", "C"].map((condition, i) => ({
+  caseId: "rollback-window", group: `group-${i + 1}`, order: 1, condition,
+}));
+const study = { studyId: "184bf024-77be-49c3-a594-46d39c65e5b2", corpusDigest: corpusDigest(cases), assignments };
+const responses = assignments.map((assignment, i) => ({
+  studyId: study.studyId,
+  group: assignment.group,
+  caseId: assignment.caseId,
+  participant: `p${i + 1}`,
+  seconds: [80, 60, 40][i],
+  answers: { threshold: "two consecutive samples", approval: "", content: "preserved" },
+}));
+
+test("distribution-ready tasks keep the grading key and arm outside reader HTML", async () => {
+  const root = await mkdtemp(join(tmpdir(), "speak-human-study-"));
+  try {
+    const dir = join(root, "pilot");
+    await preparePilot(dir);
+    const manifest = JSON.parse(await readFile(join(dir, "study.json"), "utf8"));
+    assert.match(manifest.studyId, /^[\da-f-]{36}$/);
+    const row = manifest.assignments.find(item => item.condition === "C" && item.caseId === "rollback-window");
+    const ordinal = String(row.order).padStart(2, "0");
+    const html = await readFile(join(dir, "reader-packets", row.group, `${ordinal}-${row.caseId}`, "task.html"), "utf8");
+    assert.match(html, /<iframe[^>]*sandbox="allow-same-origin"/);
+    assert.match(html, new RegExp(manifest.studyId));
+    const task = JSON.parse(html.match(/<script type="application\/json" id="task">([^]*?)<\/script>/u)[1]);
+    assert.deepEqual(Object.keys(task).sort(), ["caseId", "group", "questions", "studyId"].sort());
+    assert.ok(task.questions.every(q => Object.keys(q).length === 2 && !Object.hasOwn(q, "answer")));
+    const guide = await readFile(join(dir, "reader-packets", row.group, "index.html"), "utf8");
+    assert.match(guide, /task\.html/);
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
+
+test("collected replies are unlabeled for grading and rejoin by opaque reply ID", async () => {
+  const { prepareGrading, scoreStudy } = await import("../evals/human.mjs");
+  const bundle = prepareGrading(cases, study, responses);
+  assert.equal(bundle.replies.length, 3);
+  for (const reply of bundle.replies) {
+    assert.deepEqual(Object.keys(reply).sort(), ["caseId", "correctAnswers", "id", "items"].sort());
+    assert.equal(reply.correctAnswers, null);
+  }
+  assert.throws(() => scoreStudy(cases, study, responses, bundle), /ungraded/);
+  const incomplete = prepareGrading(cases, study, [responses[0]]);
+  incomplete.replies[0].correctAnswers = ["threshold"];
+  const partial = scoreStudy(cases, study, [responses[0]], incomplete);
+  assert.equal(partial.study.matchedCases, 0);
+  assert.equal(partial.study.taskTimeReductionVsOriginal, null);
+  const graded = {
+    ...bundle, replies: bundle.replies.map(reply => ({ ...reply, correctAnswers: ["threshold", "content"] })),
+  };
+  const result = scoreStudy(cases, study, responses, graded);
+  assert.equal(result.arms.A.medianSeconds, 80);
+  assert.equal(result.arms.C.medianSeconds, 40);
+  assert.equal(result.arms.B.accuracy, 2 / 3);
+  assert.equal(result.study.matchedCases, 1);
+  assert.equal(result.study.coverage.find(row => row.caseId === "rollback-window").A, 1);
+  assert.equal(result.study.taskTimeReductionVsOriginal, 0.5);
+  assert.equal(result.study.accuracyDifferenceVsSummary, 0);
+  assert.throws(() => scoreStudy(cases, study, responses, { ...graded, replies: graded.replies.slice(1) }), /every collected reply/);
+  const changed = [{ ...responses[0], seconds: 81 }, ...responses.slice(1)];
+  assert.throws(() => scoreStudy(cases, study, changed, graded), /every collected reply/);
+
+  const extra = { ...responses[0], caseId: "weekly-progress", seconds: 300 };
+  extra.answers = Object.fromEntries(cases.find(fixture => fixture.id === extra.caseId).gold.map(({ id }) => [id, ""]));
+  const extendedStudy = { ...study, assignments: [...assignments, { group: extra.group, caseId: extra.caseId, condition: "A" }] };
+  const extended = [...responses, extra];
+  const extendedGrades = prepareGrading(cases, extendedStudy, extended);
+  for (const reply of extendedGrades.replies) reply.correctAnswers = [];
+  const matched = scoreStudy(cases, extendedStudy, extended, extendedGrades);
+  assert.equal(matched.arms.A.medianSeconds, 190);
+  assert.equal(matched.study.taskTimeReductionVsOriginal, 0.5);
+  assert.equal(matched.study.matchedCases, 1);
+});
+
+test("study import rejects fabricated assignments, mixing study IDs, and repeat exposure", async () => {
+  const { prepareGrading } = await import("../evals/human.mjs");
+  const first = responses[0];
+  assert.throws(() => prepareGrading(cases, study, [{ ...first, studyId: "other-run" }]), /different study/);
+  assert.throws(() => prepareGrading(cases, study, [{ ...first, group: "group-99" }]), /not assigned/);
+  assert.throws(() => prepareGrading(cases, study, [{ ...first, caseId: "weekly-progress" }]), /not assigned/);
+  assert.throws(() => prepareGrading(cases, study, [...responses, { ...first, group: "group-2" }]), /one group per reader|repeat/);
+  assert.throws(() => prepareGrading(cases, study, [first, first]), /repeat/i);
+  assert.throws(() => prepareGrading(cases.slice(1), study, responses), /different reference corpus/);
+  assert.throws(() => prepareGrading(cases, study, [{ ...first, answers: { threshold: "" } }]), /one answer per question/);
+});
