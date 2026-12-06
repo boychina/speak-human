@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -126,6 +127,15 @@ test("pilot packets rotate each source across A/B/C and keep assignments private
     const result = await preparePilot(directory);
     assert.deepEqual(result, { directory, cases: 20, groups: 3, packets: 60 });
     const assignments = JSON.parse(await readFile(join(directory, "assignments.json"), "utf8"));
+    const manifest = JSON.parse(await readFile(join(directory, "study.json"), "utf8"));
+    const presentation = createHash("sha256");
+    for (const { caseId, condition, group, order } of assignments) {
+      const folder = `${String(order).padStart(2, "0")}-${caseId}`;
+      const document = condition === "C" ? "read.html" : "read.md";
+      const content = await readFile(join(directory, "reader-packets", group, folder, document), "utf8");
+      presentation.update(JSON.stringify([caseId, condition, content]));
+    }
+    assert.equal(manifest.presentationDigest, presentation.digest("hex"));
     const lengths = JSON.parse(await readFile(join(directory, "artifact-lengths.json"), "utf8"));
     assert.equal(lengths.length, cases.length);
     const example = lengths.find(({ caseId }) => caseId === "account-clarification");
@@ -198,6 +208,7 @@ test("archived independent study reproduces the material scores for all cases", 
     });
     const manifest = JSON.parse(await readFile(join(root, "run", "study.json"), "utf8"));
     assert.equal(manifest.materialsDigest, observations.materialsDigest);
+    assert.notEqual(manifest.presentationDigest, observations.presentationDigest);
     const { arms } = score(cases, observations);
     assert.deepEqual(Object.values(arms).map(arm => arm.casesSeen), [20, 20, 20]);
     assert.deepEqual(Object.values(arms).map(arm => arm.retained), [48, 48, 49]);

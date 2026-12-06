@@ -61,6 +61,7 @@ export async function preparePilot(directory, { materials } = {}) {
     if (errors.length) throw Error(fixture.id + ": " + errors.join("\n"));
   }
   const digest = createHash("sha256");
+  const presentation = createHash("sha256");
   for (const { fixture, model } of cases) digest.update(JSON.stringify([fixture.id, summaries[fixture.id], model]));
 
   await mkdir(directory);
@@ -93,6 +94,7 @@ export async function preparePilot(directory, { materials } = {}) {
       const content = condition === "A" ? source :
         condition === "B" ? summaries[fixture.id].trim() + "\n" : renderHtml(model, template);
       const document = condition === "C" ? "read.html" : "read.md";
+      presentation.update(JSON.stringify([fixture.id, condition, content]));
       await Promise.all([
         writeFile(join(packet, document), content, { flag: "wx" }),
         writeFile(join(packet, "task.html"), renderReadingTask(taskTemplate, fixture, {
@@ -113,6 +115,7 @@ export async function preparePilot(directory, { materials } = {}) {
     corpusDigest: corpusDigest(cases.map(({ fixture }) => fixture)),
     materials: origin,
     materialsDigest: digest.digest("hex"),
+    presentationDigest: presentation.digest("hex"),
     assignments,
   };
   await writeFile(join(directory, "study.json"), JSON.stringify(study, null, 2) + "\n", { flag: "wx" });

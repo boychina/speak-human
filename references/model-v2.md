@@ -15,7 +15,7 @@ Use `version: 2` for new reports. Start with the [v1 structure](model.md), inclu
 
 For partial input, use `source.note` for a short coverage warning naming the missing material and what cannot be verified. It appears after the overview. Keep review details in the appendix.
 
-Placement follows the existing fields. Overview and key points are quick. Diagrams, blocking decisions, actions, risks and questions are main. Other decisions and details appear in the appendix. Preserve P0 material at the depth needed for accurate use. Never move a blocker to the appendix just to pass the limit.
+Placement follows the existing fields. Overview and key points are quick. Diagrams, blocking decisions, actions, risks and questions are main. Other decisions and details appear in the appendix. A reviewed brief with full source coverage and only overview and key points uses the shorter layout with a direct evidence entry. Preserve P0 material at the depth needed for accurate use. Never move a blocker to the appendix just to pass the limit.
 
 ## Semantic review
 

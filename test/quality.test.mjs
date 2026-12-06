@@ -233,3 +233,39 @@ test("CLI rejects oversized, undecodable and non-file inputs before rendering", 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("v2 short reports keep all authored content and link directly to the evidence", () => {
+  const m = makeV2();
+  m.actions = [];
+  m.risks = [];
+  m.questions = [];
+  m.diagrams = [];
+  m.details = [];
+  m.decisions = [];
+  m.audit.notes = [];
+  m.audit.semantic.checks.visuals = "not-applicable";
+  m.audit.semantic.checks.decisions = "not-applicable";
+  assert.deepEqual(validate(m, source), []);
+  const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
+  const budget = readingBudget(m);
+  const html = renderHtml(m, template);
+  const md = renderMarkdown(m);
+  assert.ok(html.includes(m.source.name));
+  assert.match(md, /原文: before\\\.md/);
+  for (const output of [html, md]) {
+    assert.ok(output.includes(m.title));
+    assert.ok(output.includes(m.overview.text));
+    assert.match(output, /未登记的服务账号调用返回 401/);
+    assert.doesNotMatch(output, /速览|关键结论|按需深入|如有冲突，以原文为准/);
+  }
+  assert.match(html, /<details><summary>原文依据/);
+  assert.match(html, /href="#src-[a-z-]+"/);
+  assert.match(md, /\[原文依据\]\(evidence\.md\)/);
+  assert.match(md, /evidence\.md#src-[a-z-]+/);
+  assert.deepEqual(readingBudget(m), budget);
+
+  m.mode = "detailed";
+  m.modeReason = "读者明确要求完整解释。";
+  assert.match(renderHtml(m, template), /按需深入/);
+  assert.match(renderMarkdown(m), /## 速览/);
+});

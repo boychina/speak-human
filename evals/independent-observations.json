@@ -1,6 +1,8 @@
 {
   "mode": "artifact",
   "materialsDigest": "5b74b37b9217959dd82202adea878be75f33b295346901e0a1ba36f15c3821e4",
+  "rendererCommit": "e6693b2",
+  "presentationDigest": "dd45d59653445e6a9de03987b5b86c9be6fc19d73acbeaeae8e9f336c820658d",
   "observations": [
     {"caseId":"account-clarification","condition":"A","retainedFacts":["scope","revocation","account","blockers","later"],"hallucinations":0,"totalUnits":21,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":["account-model","renewal","bulk-import","approval-timeout","delegation","duration","notification","message","sort","reports","training","export-order"],"extraPending":0,"visibleLength":264},
     {"caseId":"account-clarification","condition":"C","retainedFacts":["scope","revocation","account","blockers","later"],"hallucinations":0,"totalUnits":14,"duplicateUnits":0,"visualsCorrect":0,"visualsTotal":0,"matchedPending":["account-model","renewal","bulk-import","approval-timeout","delegation","duration","notification","message","sort","reports","training","export-order"],"extraPending":0,"visibleLength":186},

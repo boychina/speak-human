@@ -20,7 +20,7 @@ Use the same questions across conditions. Randomize conditions across readers, c
 
 ## Run the offline reader pilot
 
-1. Generate a fresh pilot with `node evals/pilot.mjs /path/to/new-pilot-dir`. Keep the generated study manifest and use the same reference corpus throughout the run.
+1. Generate a fresh pilot with `node evals/pilot.mjs /path/to/new-pilot-dir`. Keep the generated study manifest and use the same reference corpus and packet set throughout the run. Keep trials with different study IDs separate.
 2. Give each reader an anonymous code and the folder for one assigned group. Their entry point is `index.html`. Ask them to follow its task order. The material and questions appear when the reader starts. Finishing freezes elapsed time and downloads a JSON reply. Keep only replies from completed tasks; record dropouts separately. The packets work locally in Chrome.
 3. Put the returned JSON files in a local directory. Build a grading packet, then give only that packet to the grader. It contains questions, references and answers with opaque reply IDs. Reader aliases, group labels and timings stay with the organiser.
 
@@ -31,7 +31,7 @@ node evals/human.mjs score /path/to/pilot/study.json /path/to/replies /path/to/g
 
 Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator and cannot be marked correct. The scorer rejects responses from other studies, repeat exposure, changed responses and missing grades. Keep participant responses and grades outside Git.
 
-The results include counts, time and accuracy per arm and case coverage. The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
+The results include counts, time and accuracy per arm and case coverage. The manifest and results distinguish the material fingerprint from the presentation fingerprint of the rendered reading files. The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
 
 ## Observation format
 
@@ -87,7 +87,7 @@ Compare C with A for 50% lower median task time and with B for higher understand
 
 ## 20 例独立材料评阅
 
-两位隔离的生成者各处理 10 份原文。每位生成者先完成普通摘要，再读取 Skill 生成 Reader 报告。两组使用相同原文和阅读任务，生成者看不到参考题或答案。另两位评分者按匿名选项独立评阅；原文与输出格式的差异仍有可能暴露分组。素材与评分均可复算。
+两位隔离的生成者各处理 10 份原文。每位生成者先完成普通摘要，再读取 Skill 生成 Reader 报告。两组使用相同原文和阅读任务，生成者看不到参考题或答案。另两位评分者按匿名选项独立评阅；原文与输出格式的差异仍有可能暴露分组。素材与评分均可复算。材料评阅对应渲染提交 `e6693b2`，渲染指纹见 `independent-observations.json`。同一批模型可在新版渲染器上生成新的试测包。
 
 ```sh
 node evals/pilot.mjs /path/to/new-pilot-dir --materials evals/independent-materials.json
@@ -105,3 +105,7 @@ node evals/benchmark.mjs score evals/independent-observations.json
 原文的一项漏计是未直接给出转化率的计算结论。普通摘要的一项失真是把记录的续期决议写成已执行的续期。原文的重复计数中，499 次来自一份专门的长文压力样例。图表的准确分母只包括实际呈现的内容，不能判断是否有必要配图。Reader 仍有一张可省的颜色释义表。6 份 Reader 模型的文档类型与语料标签不同，主要集中在产品规则、技术运营和已有规则说明的交界处。
 
 这批独立材料的默认正文长度中位数，中文 A/B/C 分别为 67/67/66 字，英文为 35/33/36 词。固定界面文字不在长度统计中，短文输出的界面开销仍值得验证。以上为材料评阅，真实读者耗时和理解准确率待采集。
+
+### 简版追踪
+
+简版将来源完整、复核已完成且只含速览与要点的 v2 简报直接排成标题、正文、原文依据。20 份评阅材料中有 11 份适用。重渲染前后，这 20 份正文预算和证据附录均一致。320px 离线 Chrome 中，英语短说明的可见文字从 45 词降到 32 词，含标题、引用号码和界面标签。原文依据入口从页面顶端 448px 移到 324px。该测量记录界面变化，真实阅读时间仍待采集。

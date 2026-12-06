@@ -100,6 +100,8 @@ export function scoreStudy(cases, study, responses, grading) {
     ...score(cases, { mode: "human", observations }),
     study: {
       studyId: study.studyId, readers: readers.size, matchedCases: sharedCases.length, coverage, comparison,
+      materialsDigest: study.materialsDigest,
+      presentationDigest: study.presentationDigest,
       taskTimeReductionVsOriginal: sharedCases.length ? 1 - comparison.C.medianCaseSeconds / comparison.A.medianCaseSeconds : null,
       accuracyDifferenceVsSummary: sharedCases.length ? comparison.C.meanCaseAccuracy - comparison.B.meanCaseAccuracy : null,
     },

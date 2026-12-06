@@ -10,7 +10,10 @@ const cases = await loadCorpus();
 const assignments = ["A", "B", "C"].map((condition, i) => ({
   caseId: "rollback-window", group: `group-${i + 1}`, order: 1, condition,
 }));
-const study = { studyId: "184bf024-77be-49c3-a594-46d39c65e5b2", corpusDigest: corpusDigest(cases), assignments };
+const study = {
+  studyId: "184bf024-77be-49c3-a594-46d39c65e5b2", corpusDigest: corpusDigest(cases), assignments,
+  materialsDigest: "a".repeat(64), presentationDigest: "b".repeat(64),
+};
 const responses = assignments.map((assignment, i) => ({
   studyId: study.studyId,
   group: assignment.group,
@@ -64,6 +67,8 @@ test("collected replies are unlabeled for grading and rejoin by opaque reply ID"
   assert.equal(result.arms.C.medianSeconds, 40);
   assert.equal(result.arms.B.accuracy, 2 / 3);
   assert.equal(result.study.matchedCases, 1);
+  assert.equal(result.study.materialsDigest, study.materialsDigest);
+  assert.equal(result.study.presentationDigest, study.presentationDigest);
   assert.equal(result.study.coverage.find(row => row.caseId === "rollback-window").A, 1);
   assert.equal(result.study.taskTimeReductionVsOriginal, 0.5);
   assert.equal(result.study.accuracyDifferenceVsSummary, 0);

@@ -100,6 +100,17 @@ function decisionFirst(model) {
   return model.version === 2 && ["requirements", "meeting-notes"].includes(model.documentType);
 }
 
+function reportLayout(model) {
+  const decisions = model.decisions ?? [];
+  const blocking = decisions.filter(decision => decision.priority === "blocking");
+  const other = decisions.filter(decision => decision.priority === "other");
+  const hasMain = [model.actions, model.risks, model.questions, model.diagrams, blocking].some(items => items.length > 0);
+  const compact = model.version === 2 && model.mode !== "detailed" && !hasMain &&
+    !decisions.length && !model.details.length && !model.conflicts?.length &&
+    model.source.coverage === "complete" && model.audit.status === "reviewed";
+  return { blocking, other, hasMain, compact };
+}
+
 function renderHtml(m,template){
  const h=escapeHtml,l=readerLabels(m),ref=sourceRefs(m,true),refs=r=>`<sup class="refs">${ref(r)}</sup>`;
  const cite = evidenceRefs(m);
@@ -109,7 +120,8 @@ function renderHtml(m,template){
  };
  const claim = item => `${tag(item)}${h(item.text)} ${refs(cite(item))}`;
  const modeReason = m.version === 2 && m.mode === "detailed" ? `<p class="meta">${h(m.modeReason)}</p>` : "";
- const list=(title,items)=>items.length?`<section><h3>${h(title)}</h3><ul>${items.map(c=>`<li>${claim(c)}</li>`).join("")}</ul></section>`:"";
+ const claimItems = items => `<ul>${items.map(item => `<li>${claim(item)}</li>`).join("")}</ul>`;
+ const list=(title,items)=>items.length?`<section><h3>${h(title)}</h3>${claimItems(items)}</section>`:"";
  const decisionSep = m.version === 2 && m.language === "en" ? ": " : "：";
  const decisions=(title,items)=>items.length?`<section><h3>${h(title)}</h3><ul class="decisions">${items.map(d=>`<li>${tag(d)}<strong>${h(d.text)}</strong> ${refs(cite(d))}<br><span class="decision-meta">${h(l.proposal)}${decisionSep}${h(d.proposal)} · ${h(l.owner)}${decisionSep}${h(d.owner)}</span></li>`).join("")}</ul></section>`:"";
  const diagram=(d,i)=>{let body,desc="";
@@ -120,7 +132,19 @@ function renderHtml(m,template){
    if (desc) body = `<div class="diagram-scroll" tabindex="0" role="region" aria-labelledby="${captionId}">${body}</div>`;
    return `<figure><figcaption id="${captionId}">${tag(d)}${h(d.title)} ${refs(cite(d))}</figcaption>${body}${desc?`<details class="diagram-text"><summary>${h(l.fallback)}</summary>${desc}</details>`:""}</figure>`;
  };
- const ds=m.decisions??[],blocking=ds.filter(d=>d.priority==="blocking"),other=ds.filter(d=>d.priority==="other");
+ const { blocking, other, hasMain, compact } = reportLayout(m);
+ const heading = `<h1>${h(m.title)}</h1><p class="meta">${h(l.source)}: ${h(m.source.name)}${m.mode==="detailed"?` · ${h(l.detailed)}`:""}</p>`;
+ const overview = `<p class="lede">${claim(m.overview)}</p>`;
+ const evidence = `<details><summary>${h(l.evidence)} (${m.anchors.length})</summary><ol class="evidence">${m.anchors.map((a,i)=>`<li id="src-${a.id}"><strong>[${i+1}] ${h(a.location)} · ${h(l.line)} ${a.startLine}–${a.endLine}</strong><blockquote>${h(a.quote)}</blockquote></li>`).join("")}</ol></details>`;
+ const auditNotes = m.audit.notes.length ? `<details><summary>${h(l.audit)}</summary><ul>${m.audit.notes.map(n=>`<li>${h(n)}</li>`).join("")}</ul></details>` : "";
+ const fillTemplate = body => {
+   const vars = { LANG: m.language, TITLE: h(m.title), BODY: body };
+   return template.replace(/\{\{(LANG|TITLE|BODY)\}\}/g, (_, key) => vars[key]);
+ };
+ if (compact) return fillTemplate(`<header>${heading}</header>
+<div class="level">${overview}${m.keyPoints.length ? claimItems(m.keyPoints) : ""}</div>
+<div class="level">${evidence}${auditNotes}</div>`);
+
  const graphics = m.diagrams.map(diagram).join("");
  const pending = decisions(l.decision, blocking);
  const primary = decisionFirst(m) ? pending + graphics : graphics + pending;
@@ -128,11 +152,11 @@ function renderHtml(m,template){
  const partialWarning = m.version === 2 && sourceNote;
  const warning = m.audit.status === "needs-review" ?
    `<aside class="warning"><strong>${h(partialWarning ? l.scope : l.review)}</strong>${sourceNote ? `<p>${partialWarning ? "" : h(l.scope) + ": "}${h(sourceNote)}</p>` : ""}${auditNote ? `<p>${h(auditNote)}</p>` : ""}</aside>` : "";
- const body=`<header><p class="brand">${h(l.brand)}</p><h1>${h(m.title)}</h1><p class="meta">${h(l.source)}: ${h(m.source.name)}${m.mode==="detailed"?` · ${h(l.detailed)}`:""}</p>${modeReason}</header>${m.version === 2 ? "" : warning}
-<section class="level"><p class="eyebrow">${h(l.quick)}</p><p class="lede">${claim(m.overview)}</p>${list(l.key,m.keyPoints)}</section>${m.version === 2 ? warning : ""}
-${m.actions.length||m.risks.length||m.questions.length||m.diagrams.length||blocking.length?`<section class="level"><h2>${h(l.understand)}</h2>${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`<section><h3>${h(l.questions)}</h3><ul>${m.questions.map(q=>`<li>${h(q.text)} — ${h(q.why)} ${refs(q.refs)}</li>`).join("")}</ul></section>`:""}</section>`:""}
-<section class="level"><h2>${h(l.deep)}</h2>${m.details.length||other.length?`<details><summary>${h(l.details)} (${m.details.length+other.length})</summary>${list(l.details,m.details)}${decisions(l.other,other)}</details>`:""}<details><summary>${h(l.evidence)} (${m.anchors.length})</summary><ol class="evidence">${m.anchors.map((a,i)=>`<li id="src-${a.id}"><strong>[${i+1}] ${h(a.location)} · ${h(l.line)} ${a.startLine}–${a.endLine}</strong><blockquote>${h(a.quote)}</blockquote></li>`).join("")}</ol></details>${m.audit.notes.length?`<details><summary>${h(l.audit)}</summary><ul>${m.audit.notes.map(n=>`<li>${h(n)}</li>`).join("")}</ul></details>`:""}</section><footer>${h(l.generated)}</footer>`;
- const vars={LANG:m.language,TITLE:h(m.title),BODY:body};return template.replace(/\{\{(LANG|TITLE|BODY)\}\}/g,(_,k)=>vars[k]);
+ const body=`<header><p class="brand">${h(l.brand)}</p>${heading}${modeReason}</header>${m.version === 2 ? "" : warning}
+<section class="level"><p class="eyebrow">${h(l.quick)}</p>${overview}${list(l.key,m.keyPoints)}</section>${m.version === 2 ? warning : ""}
+${hasMain?`<section class="level"><h2>${h(l.understand)}</h2>${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`<section><h3>${h(l.questions)}</h3><ul>${m.questions.map(q=>`<li>${h(q.text)} — ${h(q.why)} ${refs(q.refs)}</li>`).join("")}</ul></section>`:""}</section>`:""}
+<section class="level"><h2>${h(l.deep)}</h2>${m.details.length||other.length?`<details><summary>${h(l.details)} (${m.details.length+other.length})</summary>${list(l.details,m.details)}${decisions(l.other,other)}</details>`:""}${evidence}${auditNotes}</section><footer>${h(l.generated)}</footer>`;
+ return fillTemplate(body);
 }
 
 function markdownStatus(model, item) {
@@ -161,14 +185,18 @@ function renderMarkdown(m){
    else if(d.type==="bars")out+=`| ${l.diagram} | ${e(d.unit)} | ${l.sourceRef} |\n| --- | ---: | --- |\n${d.items.map(n=>`| ${e(n.label)} | ${n.value} | ${refs(n.refs)} |`).join("\n")}\n\n`;
    else {const ids=new Map(d.nodes.map((n,i)=>[n.id,`n${i}`]));out+="```mermaid\nflowchart TD\n"+d.nodes.map(n=>`  ${ids.get(n.id)}["${mermaidLabel(n.label)}"]`).join("\n")+"\n"+d.edges.map(x=>`  ${ids.get(x.from)} -->${x.label?`|"${mermaidLabel(x.label)}"|`:""} ${ids.get(x.to)}`).join("\n")+"\n```\n\n"}
    return out}).join("");
- const blocking=(m.decisions??[]).filter(d=>d.priority==="blocking");
+ const { blocking, hasMain, compact } = reportLayout(m);
+ if (compact) {
+   const points = m.keyPoints.length ? m.keyPoints.map(item => `- ${claim(item)}`).join("\n") + "\n\n" : "";
+   return `# ${e(m.title)}\n\n${l.source}: ${e(m.source.name)}\n\n${claim(m.overview)}\n\n${points}[${l.evidence}](evidence.md)\n`;
+ }
  const { sourceNote, auditNote } = visibleWarning(m);
  const warning = m.audit.status !== "needs-review" ? "" : m.version === 2 ?
    `> **${sourceNote ? l.scope : l.review}** ${e(sourceNote ?? auditNote)}\n\n` :
    `> **${l.review}** ${sourceNote ? e(sourceNote) : ""} ${e(auditNote)}\n\n`;
  const decisions=blocking.length?`### ${l.decision}\n\n${blocking.map(d=>`- ${markdownDecision(m, l, d, true)} ${refs(cite(d))}`).join("\n")}\n\n`:"";
  const primary = decisionFirst(m) ? decisions + diagrams : diagrams + decisions;
- return `# ${e(m.title)}\n\n${l.source}: ${e(m.source.name)}${m.mode==="detailed"?` · ${l.detailed}`:""}\n\n${modeReason}${m.version === 2 ? "" : warning}## ${l.quick}\n\n${claim(m.overview)}\n\n${list(l.key,m.keyPoints)}${m.version === 2 ? warning : ""}${m.actions.length||m.risks.length||m.questions.length||m.diagrams.length||blocking.length?`## ${l.understand}\n\n${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`### ${l.questions}\n\n${m.questions.map(q=>`- ${e(q.text)} — ${e(q.why)} ${refs(q.refs)}`).join("\n")}\n\n`:""}`:""}## ${l.deep}\n\n[${l.appendix}](evidence.md)\n\n${l.generated}\n`;
+ return `# ${e(m.title)}\n\n${l.source}: ${e(m.source.name)}${m.mode==="detailed"?` · ${l.detailed}`:""}\n\n${modeReason}${m.version === 2 ? "" : warning}## ${l.quick}\n\n${claim(m.overview)}\n\n${list(l.key,m.keyPoints)}${m.version === 2 ? warning : ""}${hasMain?`## ${l.understand}\n\n${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`### ${l.questions}\n\n${m.questions.map(q=>`- ${e(q.text)} — ${e(q.why)} ${refs(q.refs)}`).join("\n")}\n\n`:""}`:""}## ${l.deep}\n\n[${l.appendix}](evidence.md)\n\n${l.generated}\n`;
 }
 
 function renderEvidence(m){
