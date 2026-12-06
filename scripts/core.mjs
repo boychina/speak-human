@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { brevityErrors, readingBudget } from "./reading-budget.mjs";
 import { evidenceRefs, statusLabel, validateReaderV2, visibleWarning } from "./reader-model.mjs";
+import { diagramRelations, diagramTable } from "./diagram-content.mjs";
 
 const evidenceNavigation = `(() => {
   function reveal(hash) {
@@ -165,9 +166,14 @@ function renderHtml(m,template){
  const decisionSep = m.version === 2 && m.language === "en" ? ": " : "：";
  const decisions=(title,items)=>items.length?`<section><h3>${h(title)}</h3><ul class="decisions">${items.map(d=>`<li>${tag(d)}<strong>${h(d.text)}</strong> ${refs(cite(d))}<br><span class="decision-meta">${h(l.proposal)}${decisionSep}${h(d.proposal)} · ${h(l.owner)}${decisionSep}${h(d.owner)}</span></li>`).join("")}</ul></section>`:"";
  const diagram=(d,i)=>{let body,desc="";
-   if(d.type==="comparison")body=`<div class="table-wrap"><table><thead><tr>${d.columns.map(c=>`<th scope="col">${h(c)}</th>`).join("")}<th scope="col">${h(l.sourceRef)}</th></tr></thead><tbody>${d.rows.map(r=>`<tr>${r.cells.map(c=>`<td>${h(c)}</td>`).join("")}<td>${refs(r.refs)}</td></tr>`).join("")}</tbody></table></div>`;
-   else if(d.type==="bars")body=renderBars(d,refs);
-   else {const ns=new Map(d.nodes.map(n=>[n.id,n]));body=svgDiagram(d,i);desc=`<ul>${d.edges.map(e=>`<li>${h(ns.get(e.from).label)} → ${h(ns.get(e.to).label)}${e.label?`（${h(e.label)}）`:""} ${refs(e.refs)}</li>`).join("")}${d.nodes.map(n=>`<li>${h(n.label)} ${refs(n.refs)}</li>`).join("")}</ul>`}
+   if(d.type==="comparison") {
+     const { columns, rows } = diagramTable(d);
+     body=`<div class="table-wrap"><table><thead><tr>${columns.map(c=>`<th scope="col">${h(c)}</th>`).join("")}<th scope="col">${h(l.sourceRef)}</th></tr></thead><tbody>${rows.map(r=>`<tr>${r.cells.map(c=>`<td>${h(c)}</td>`).join("")}<td>${refs(r.refs)}</td></tr>`).join("")}</tbody></table></div>`;
+   } else if(d.type==="bars")body=renderBars(d,refs);
+   else {
+     body = svgDiagram(d, i);
+     desc = `<ul>${diagramRelations(d).map(e=>`<li>${h(e.from)} → ${h(e.to)}${e.label?`（${h(e.label)}）`:""} ${refs(e.refs)}</li>`).join("")}${d.nodes.map(n=>`<li>${h(n.label)} ${refs(n.refs)}</li>`).join("")}</ul>`;
+   }
    const captionId = `diagram-caption-${i}`;
    if (desc) body = `<div class="diagram-scroll" tabindex="0" role="region" aria-labelledby="${captionId}">${body}</div>`;
    return `<figure><figcaption id="${captionId}">${tag(d)}${h(d.title)} ${refs(cite(d))}</figcaption>${body}${desc?`<details class="diagram-text"><summary>${h(l.fallback)}</summary>${desc}</details>`:""}</figure>`;
@@ -217,6 +223,16 @@ function markdownDecision(model, labels, item, bold) {
   return markdownStatus(model, item) + lead + metadata;
 }
 
+function markdownDiagramTable(diagram, labels, refs) {
+  const table = diagramTable(diagram, labels.diagram);
+  if (!table) return "";
+  const headers = [...table.columns.map(escapeMd), labels.sourceRef];
+  const alignment = headers.map((_, i) => diagram.type === "bars" && i === 1 ? "---:" : "---");
+  const cellText = cell => typeof cell === "number" ? String(cell) : escapeMd(cell);
+  const rows = table.rows.map(({ cells, refs: anchors }) => [...cells.map(cellText), refs(anchors)]);
+  return [headers, alignment, ...rows].map(row => `| ${row.join(" | ")} |`).join("\n") + "\n\n";
+}
+
 function renderMarkdown(m){
  const e=escapeMd,l=readerLabels(m),refs=sourceRefs(m,false),cite=evidenceRefs(m);
  const claim = item => `${markdownStatus(m, item)}${e(item.text)} ${refs(cite(item))}`;
@@ -224,9 +240,9 @@ function renderMarkdown(m){
  const list=(t,a)=>a.length?`### ${t}\n\n${a.map(c=>`- ${claim(c)}`).join("\n")}\n\n`:"";
  const mermaidLabel=s=>Array.from(s).map(c=>/[^\p{L}\p{N} _-]/u.test(c)?`#${c.codePointAt(0)};`:c).join("");
  const diagrams=m.diagrams.map(d=>{let out=`### ${markdownStatus(m, d)}${e(d.title)} ${refs(cite(d))}\n\n`;
-   if(d.type==="comparison")out+=`| ${d.columns.map(e).join(" | ")} | ${l.sourceRef} |\n| ${d.columns.map(()=>"---").join(" | ")} | --- |\n${d.rows.map(r=>`| ${r.cells.map(e).join(" | ")} | ${refs(r.refs)} |`).join("\n")}\n\n`;
-   else if(d.type==="bars")out+=`| ${l.diagram} | ${e(d.unit)} | ${l.sourceRef} |\n| --- | ---: | --- |\n${d.items.map(n=>`| ${e(n.label)} | ${n.value} | ${refs(n.refs)} |`).join("\n")}\n\n`;
-   else {const ids=new Map(d.nodes.map((n,i)=>[n.id,`n${i}`]));out+="```mermaid\nflowchart TD\n"+d.nodes.map(n=>`  ${ids.get(n.id)}["${mermaidLabel(n.label)}"]`).join("\n")+"\n"+d.edges.map(x=>`  ${ids.get(x.from)} -->${x.label?`|"${mermaidLabel(x.label)}"|`:""} ${ids.get(x.to)}`).join("\n")+"\n```\n\n"}
+   const table = markdownDiagramTable(d, l, refs);
+   if (table) return out + table;
+   const ids=new Map(d.nodes.map((n,i)=>[n.id,`n${i}`]));out+="```mermaid\nflowchart TD\n"+d.nodes.map(n=>`  ${ids.get(n.id)}["${mermaidLabel(n.label)}"]`).join("\n")+"\n"+d.edges.map(x=>`  ${ids.get(x.from)} -->${x.label?`|"${mermaidLabel(x.label)}"|`:""} ${ids.get(x.to)}`).join("\n")+"\n```\n\n";
    return out}).join("");
  const { blocking, hasMain, compact } = reportLayout(m);
  if (compact) {
@@ -245,7 +261,15 @@ function renderMarkdown(m){
 function renderEvidence(m){
  const cite = evidenceRefs(m);
  const e=escapeMd,l=readerLabels(m),ns=new Map(m.anchors.map((a,i)=>[a.id,i+1])),refs=r=>r.map(id=>`[${ns.get(id)}](#src-${id})`).join("·"),other=(m.decisions??[]).filter(d=>d.priority==="other");
- const diagrams=m.diagrams.map(d=>{const nodes=new Map((d.nodes??[]).map(n=>[n.id,n]));return `### ${markdownStatus(m, d)}${e(d.title)} ${refs(cite(d))}\n\n${(d.edges??[]).map(x=>`- ${e(nodes.get(x.from).label)} → ${e(nodes.get(x.to).label)}${x.label?`：${e(x.label)}`:""} ${refs(x.refs)}`).concat((d.nodes??[]).map(n=>`- ${e(n.label)} ${refs(n.refs)}`),(d.items??[]).map(n=>`- ${e(n.label)}: ${n.value} ${e(d.unit)} ${refs(n.refs)}`),(d.rows??[]).map(r=>`- ${r.cells.map(e).join(" / ")} ${refs(r.refs)}`)).join("\n")}\n\n`}).join("");
+ const diagrams = m.diagrams.map(d => {
+   const heading = `### ${markdownStatus(m, d)}${e(d.title)} ${refs(cite(d))}\n\n`;
+   const table = markdownDiagramTable(d, l, refs);
+   if (table) return heading + table;
+   const relations = diagramRelations(d).map(edge =>
+     `- ${e(edge.from)} → ${e(edge.to)}${edge.label ? `：${e(edge.label)}` : ""} ${refs(edge.refs)}`);
+   const nodes = d.nodes.map(node => `- ${e(node.label)} ${refs(node.refs)}`);
+   return heading + [...relations, ...nodes].join("\n") + "\n\n";
+ }).join("");
  return `# ${l.appendix}\n\n${e(m.title)}\n\n${m.details.length?`## ${l.details}\n\n${m.details.map(c=>`- ${markdownStatus(m, c)}${e(c.text)} ${refs(cite(c))}`).join("\n")}\n\n`:""}${other.length?`## ${l.other}\n\n${other.map(d=>`- ${markdownDecision(m, l, d, false)} ${refs(cite(d))}`).join("\n")}\n\n`:""}${diagrams?`## ${l.fallback}\n\n${diagrams}`:""}## ${l.evidence}\n\n${m.anchors.map((a,i)=>`<a id="src-${a.id}"></a>\n- [${i+1}] ${e(a.location)} · ${l.line} ${a.startLine}–${a.endLine}: ${e(a.quote)}`).join("\n\n")}\n\n${m.audit.notes.length?`## ${l.audit}\n\n${m.audit.notes.map(n=>`- ${e(n)}`).join("\n")}\n\n`:""}${l.generated}\n`;
 }
 

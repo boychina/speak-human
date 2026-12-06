@@ -19,3 +19,7 @@ Use the model contract to make each node, edge, item and row traceable. HTML ren
 Before delivery, compare the graphic to the original source, not just the text summary. If the diagram does not improve comprehension, omit it.
 
 Prefer one compact diagram. Do not repeat every arrow in visible prose; text alternatives are collapsed in HTML and moved to evidence.md for Markdown. Keep important branch conditions visible and check label readability. Crop empty leading grid rows/columns; use short labels. Decision lists are not decorative figures.
+
+## Renderer data
+
+After Reader validation, [diagram-content.mjs](../scripts/diagram-content.mjs) provides directed relationships with edge labels and evidence IDs, and tables with ordered column headings, values and row evidence. Markdown uses the same table data in the main report and the appendix. HTML uses the relationship data in the text alternative and the table data for comparisons. The renderer owns escaping, numeric alignment, layout and navigation. For a new visual type, first define its semantic fields, evidence and text or table alternative. Existing Reader graphs keep `row` and `col` as layout hints.

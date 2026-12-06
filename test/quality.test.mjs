@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { readingBudget, renderHtml, renderMarkdown, validate } from "../scripts/core.mjs";
+import { readingBudget, renderEvidence, renderHtml, renderMarkdown, validate } from "../scripts/core.mjs";
 
 const source = readFileSync(new URL("../examples/before.md", import.meta.url), "utf8");
 const example = readFileSync(new URL("../examples/model.json", import.meta.url), "utf8");
@@ -317,6 +317,10 @@ test("bars keep readable values, per-item evidence and finite proportional marks
   assert.match(html, new RegExp(`<span>${label}</span><span class="bar-value">[^<]*${unit} [^]*?href="#src-${first.id}"`, "u"));
   assert.doesNotMatch(html, /width="Infinity"|<text[^>]*>/u);
   assert.match(renderMarkdown(m), new RegExp(`evidence\\.md#src-${second.id}`, "u"));
+  const appendix = renderEvidence(m);
+  assert.ok(appendix.includes(`| 图解 | ${unit} | 依据 |`));
+  assert.ok(appendix.includes(`| ${label} | ${Number.MAX_VALUE} | [`));
+  assert.match(appendix, new RegExp(`\\]\\(#src-${first.id}\\) \\|`, "u"));
 
   chart.items[0].value = Number.MIN_VALUE;
   chart.items[1].value = Number.MIN_VALUE * 2;
