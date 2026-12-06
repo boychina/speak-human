@@ -180,3 +180,27 @@ test("CLI check mode reports structured budget and errors without writing files"
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("v2 partial reports lead with the answer and render one coverage warning", () => {
+  const m = makeV2();
+  m.source.coverage = "partial";
+  m.source.note = "第 2 页缺失，登记结果待核对。";
+  m.audit.status = "needs-review";
+  m.audit.notes = ["由于第 2 页缺失，登记结果仍待核对。"];
+  m.audit.semantic.checks.coverage = "unresolved";
+  m.audit.semantic.findings.push({ check: "coverage", path: "source.coverage", reason: "第二页未获得", repair: "取得后核对登记结果" });
+  assert.deepEqual(validate(m, source), []);
+  const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
+  const html = renderHtml(m, template);
+  const markdown = renderMarkdown(m);
+  assert.match(html, /<aside class="warning"[^>]*>[^]*?第 2 页缺失，登记结果待核对。[^]*?<\/aside>/u);
+  const warning = html.match(/<aside class="warning"[^>]*>([^]*?)<\/aside>/u)[1];
+  assert.doesNotMatch(warning, /由于第 2 页/);
+  assert.ok(html.indexOf(m.overview.text) < html.indexOf("<aside"));
+  assert.ok(markdown.indexOf(m.overview.text) < markdown.indexOf(m.source.note));
+  assert.doesNotMatch(markdown, /由于第 2 页/);
+  assert.doesNotMatch(html, /30 秒速览|3 分钟看懂/);
+  const full = readingBudget(m).main;
+  m.audit.notes[0] += "附录讨论可以展开查看。";
+  assert.equal(readingBudget(m).main, full);
+});

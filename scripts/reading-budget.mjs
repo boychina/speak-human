@@ -1,3 +1,5 @@
+import { visibleWarning } from "./reader-model.mjs";
+
 const array = value => Array.isArray(value) ? value : [];
 
 export function countReadingUnits(text, language) {
@@ -17,10 +19,9 @@ function visibleText(model) {
   add("title", model.title);
   add("source.name", model.source?.name);
   if (model.mode === "detailed") add("modeReason", model.modeReason);
-  if (model.audit?.status === "needs-review") {
-    if (model.source?.coverage === "partial") add("source.note", model.source.note);
-    add("audit.notes[0]", model.audit.notes?.[0]);
-  }
+  const { sourceNote, auditNote } = visibleWarning(model);
+  add("source.note", sourceNote);
+  add("audit.notes[0]", auditNote);
 
   claim("overview", model.overview, { quick: true });
   for (const key of ["keyPoints", "actions", "risks", "questions"]) {

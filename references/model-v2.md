@@ -13,6 +13,8 @@ Use `version: 2` for new reports. Start with the [v1 structure](model.md), inclu
 | Item `topic` | Optional `goal`, `process`, `in-scope`, `out-of-scope`, `rule` or `acceptance`. Use for relevant requirements and related diagrams. |
 | `conflicts` | Array of `{items: [item IDs], refs: [anchor IDs]}`. Use an empty array if none. Every conflicting item belongs to a conflict. Cite distinct excerpts for both positions, and cite at least one of those excerpts on each item. The renderer links both positions. |
 
+For partial input, use `source.note` for a short coverage warning naming the missing material and what cannot be verified. It appears after the overview. Keep review details in the appendix.
+
 Placement follows the existing fields. Overview and key points are quick. Diagrams, blocking decisions, actions, risks and questions are main. Other decisions and details appear in the appendix. Preserve P0 material at the depth needed for accurate use. Never move a blocker to the appendix just to pass the limit.
 
 ## Semantic review

@@ -2,7 +2,7 @@
 
 原文: before\.md
 
-## 30 秒速览
+## 速览
 
 本期要缩短内部项目授权耗时，开工前有六项规则待确认。 [1](evidence.md#src-purpose)·[3](evidence.md#src-scope)·[6](evidence.md#src-row-account-model)·[7](evidence.md#src-row-renewal)·[8](evidence.md#src-row-bulk-import)·[9](evidence.md#src-row-approval-timeout)·[10](evidence.md#src-row-delegation)·[11](evidence.md#src-row-duration)
 
@@ -11,7 +11,7 @@
 - 本期不开放生产项目和匿名访问。 [3](evidence.md#src-scope)
 - 验收要求是撤回授权立即生效。 [4](evidence.md#src-revoke)
 
-## 3 分钟看懂
+## 核心解读
 
 ### 待拍板
 

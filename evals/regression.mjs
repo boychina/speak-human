@@ -61,7 +61,7 @@ function buildModel(fixture, draft) {
     version: 2, mode: "brief", title: draft.title, language: fixture.language, documentType: fixture.type,
     source: {
       name: "original.md", coverage: fixture.partial ? "partial" : "complete",
-      ...(fixture.partial ? { note: fixture.partial } : {}),
+      ...(fixture.partial ? { note: fixture.partial + " " + draft.warning } : {}),
     },
     reader: { role: "reader", goal: fixture.task },
     overview: claim("core", draft.quick),

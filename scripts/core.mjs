@@ -1,5 +1,5 @@
 import { brevityErrors, readingBudget } from "./reading-budget.mjs";
-import { evidenceRefs, statusLabel, validateReaderV2 } from "./reader-model.mjs";
+import { evidenceRefs, statusLabel, validateReaderV2, visibleWarning } from "./reader-model.mjs";
 
 function normalize(s){return s.replace(/\r\n?/g,"\n").replace(/\s+/gu," ").trim()}
 
@@ -87,12 +87,13 @@ function svgDiagram(d,index){
 
 function readerLabels(m){
  const l=labels(m.language),en=m.language==="en";
- return {...l,...(m.mode==="detailed"?{quick:en?"Overview":"速览",understand:en?"Main explanation":"核心解读"}:{}),decision:en?"Decisions to make":"待拍板",other:en?"Other decisions":"其他待定事项",proposal:en?"Source proposal (not decided)":"原文建议（未定）",owner:en?"Decision owner":"拍板人",fallback:en?"Diagram text and sources":"图解文字与依据",appendix:en?"Details, evidence and review notes":"细节、依据与自检",more:en?"Open appendix":"查看附录",detailed:en?"Detailed reading":"详细模式",sourceRef:en?"Sources":"依据"};
+ return {...l,...(m.version===2||m.mode==="detailed"?{quick:en?"Overview":"速览",understand:en?"Main explanation":"核心解读"}:{}),decision:en?"Decisions to make":"待拍板",other:en?"Other decisions":"其他待定事项",proposal:en?"Source proposal (not decided)":"原文建议（未定）",owner:en?"Decision owner":"拍板人",fallback:en?"Diagram text and sources":"图解文字与依据",appendix:en?"Details, evidence and review notes":"细节、依据与自检",more:en?"Open appendix":"查看附录",detailed:en?"Detailed reading":"详细模式",sourceRef:en?"Sources":"依据"};
 }
 
 function sourceRefs(m,html){
  const ns=new Map(m.anchors.map((a,i)=>[a.id,i+1]));
- return r=>r.map(id=>html?`<a class="ref" aria-label="Source ${ns.get(id)}" href="#src-${id}">${ns.get(id)}</a>`:`[${ns.get(id)}](evidence.md#src-${id})`).join(html?" ":"·");
+ const sourceLabel = m.version === 2 && m.language === "zh-CN" ? "原文依据" : "Source";
+ return r=>r.map(id=>html?`<a class="ref" aria-label="${sourceLabel} ${ns.get(id)}" href="#src-${id}">${ns.get(id)}</a>`:`[${ns.get(id)}](evidence.md#src-${id})`).join(html?" ":"·");
 }
 
 function decisionFirst(model) {
@@ -109,7 +110,8 @@ function renderHtml(m,template){
  const claim = item => `${tag(item)}${h(item.text)} ${refs(cite(item))}`;
  const modeReason = m.version === 2 && m.mode === "detailed" ? `<p class="meta">${h(m.modeReason)}</p>` : "";
  const list=(title,items)=>items.length?`<section><h3>${h(title)}</h3><ul>${items.map(c=>`<li>${claim(c)}</li>`).join("")}</ul></section>`:"";
- const decisions=(title,items)=>items.length?`<section><h3>${h(title)}</h3><ul class="decisions">${items.map(d=>`<li>${tag(d)}<strong>${h(d.text)}</strong> ${refs(cite(d))}<br><span class="decision-meta">${h(l.proposal)}：${h(d.proposal)} · ${h(l.owner)}：${h(d.owner)}</span></li>`).join("")}</ul></section>`:"";
+ const decisionSep = m.version === 2 && m.language === "en" ? ": " : "：";
+ const decisions=(title,items)=>items.length?`<section><h3>${h(title)}</h3><ul class="decisions">${items.map(d=>`<li>${tag(d)}<strong>${h(d.text)}</strong> ${refs(cite(d))}<br><span class="decision-meta">${h(l.proposal)}${decisionSep}${h(d.proposal)} · ${h(l.owner)}${decisionSep}${h(d.owner)}</span></li>`).join("")}</ul></section>`:"";
  const diagram=(d,i)=>{let body,desc="";
    if(d.type==="comparison")body=`<div class="table-wrap"><table><thead><tr>${d.columns.map(c=>`<th scope="col">${h(c)}</th>`).join("")}<th scope="col">${h(l.sourceRef)}</th></tr></thead><tbody>${d.rows.map(r=>`<tr>${r.cells.map(c=>`<td>${h(c)}</td>`).join("")}<td>${refs(r.refs)}</td></tr>`).join("")}</tbody></table></div>`;
    else if(d.type==="bars"){body=svgDiagram(d,i);desc=`<ul>${d.items.map(n=>`<li>${h(n.label)}: ${h(n.value)} ${h(d.unit)} ${refs(n.refs)}</li>`).join("")}</ul>`}
@@ -122,9 +124,12 @@ function renderHtml(m,template){
  const graphics = m.diagrams.map(diagram).join("");
  const pending = decisions(l.decision, blocking);
  const primary = decisionFirst(m) ? pending + graphics : graphics + pending;
- const warning=m.audit.status==="needs-review"?`<aside class="warning"><strong>${h(l.review)}</strong>${m.source.coverage==="partial"?`<p>${h(l.scope)}: ${h(m.source.note)}</p>`:""}<p>${h(m.audit.notes[0])}</p></aside>`:"";
- const body=`<header><p class="brand">${h(l.brand)}</p><h1>${h(m.title)}</h1><p class="meta">${h(l.source)}: ${h(m.source.name)}${m.mode==="detailed"?` · ${h(l.detailed)}`:""}</p>${modeReason}</header>${warning}
-<section class="level"><p class="eyebrow">${h(l.quick)}</p><p class="lede">${claim(m.overview)}</p>${list(l.key,m.keyPoints)}</section>
+ const { sourceNote, auditNote } = visibleWarning(m);
+ const partialWarning = m.version === 2 && sourceNote;
+ const warning = m.audit.status === "needs-review" ?
+   `<aside class="warning"><strong>${h(partialWarning ? l.scope : l.review)}</strong>${sourceNote ? `<p>${partialWarning ? "" : h(l.scope) + ": "}${h(sourceNote)}</p>` : ""}${auditNote ? `<p>${h(auditNote)}</p>` : ""}</aside>` : "";
+ const body=`<header><p class="brand">${h(l.brand)}</p><h1>${h(m.title)}</h1><p class="meta">${h(l.source)}: ${h(m.source.name)}${m.mode==="detailed"?` · ${h(l.detailed)}`:""}</p>${modeReason}</header>${m.version === 2 ? "" : warning}
+<section class="level"><p class="eyebrow">${h(l.quick)}</p><p class="lede">${claim(m.overview)}</p>${list(l.key,m.keyPoints)}</section>${m.version === 2 ? warning : ""}
 ${m.actions.length||m.risks.length||m.questions.length||m.diagrams.length||blocking.length?`<section class="level"><h2>${h(l.understand)}</h2>${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`<section><h3>${h(l.questions)}</h3><ul>${m.questions.map(q=>`<li>${h(q.text)} — ${h(q.why)} ${refs(q.refs)}</li>`).join("")}</ul></section>`:""}</section>`:""}
 <section class="level"><h2>${h(l.deep)}</h2>${m.details.length||other.length?`<details><summary>${h(l.details)} (${m.details.length+other.length})</summary>${list(l.details,m.details)}${decisions(l.other,other)}</details>`:""}<details><summary>${h(l.evidence)} (${m.anchors.length})</summary><ol class="evidence">${m.anchors.map((a,i)=>`<li id="src-${a.id}"><strong>[${i+1}] ${h(a.location)} · ${h(l.line)} ${a.startLine}–${a.endLine}</strong><blockquote>${h(a.quote)}</blockquote></li>`).join("")}</ol></details>${m.audit.notes.length?`<details><summary>${h(l.audit)}</summary><ul>${m.audit.notes.map(n=>`<li>${h(n)}</li>`).join("")}</ul></details>`:""}</section><footer>${h(l.generated)}</footer>`;
  const vars={LANG:m.language,TITLE:h(m.title),BODY:body};return template.replace(/\{\{(LANG|TITLE|BODY)\}\}/g,(_,k)=>vars[k]);
@@ -133,6 +138,16 @@ ${m.actions.length||m.risks.length||m.questions.length||m.diagrams.length||block
 function markdownStatus(model, item) {
   const label = statusLabel(model, item);
   return label ? `**${escapeMd(label)}**: ` : "";
+}
+
+function markdownDecision(model, labels, item, bold) {
+  const text = escapeMd(item.text);
+  const lead = bold ? `**${text}**` : text;
+  const proposal = escapeMd(item.proposal);
+  const owner = escapeMd(item.owner);
+  const metadata = model.version === 2 && model.language === "en" ?
+    ` — ${labels.proposal}: ${proposal} · ${labels.owner}: ${owner}` : `：${proposal}（${owner}；${labels.proposal}）`;
+  return markdownStatus(model, item) + lead + metadata;
 }
 
 function renderMarkdown(m){
@@ -147,16 +162,20 @@ function renderMarkdown(m){
    else {const ids=new Map(d.nodes.map((n,i)=>[n.id,`n${i}`]));out+="```mermaid\nflowchart TD\n"+d.nodes.map(n=>`  ${ids.get(n.id)}["${mermaidLabel(n.label)}"]`).join("\n")+"\n"+d.edges.map(x=>`  ${ids.get(x.from)} -->${x.label?`|"${mermaidLabel(x.label)}"|`:""} ${ids.get(x.to)}`).join("\n")+"\n```\n\n"}
    return out}).join("");
  const blocking=(m.decisions??[]).filter(d=>d.priority==="blocking");
- const decisions=blocking.length?`### ${l.decision}\n\n${blocking.map(d=>`- ${markdownStatus(m, d)}**${e(d.text)}**：${e(d.proposal)}（${e(d.owner)}；${l.proposal}） ${refs(cite(d))}`).join("\n")}\n\n`:"";
+ const { sourceNote, auditNote } = visibleWarning(m);
+ const warning = m.audit.status !== "needs-review" ? "" : m.version === 2 ?
+   `> **${sourceNote ? l.scope : l.review}** ${e(sourceNote ?? auditNote)}\n\n` :
+   `> **${l.review}** ${sourceNote ? e(sourceNote) : ""} ${e(auditNote)}\n\n`;
+ const decisions=blocking.length?`### ${l.decision}\n\n${blocking.map(d=>`- ${markdownDecision(m, l, d, true)} ${refs(cite(d))}`).join("\n")}\n\n`:"";
  const primary = decisionFirst(m) ? decisions + diagrams : diagrams + decisions;
- return `# ${e(m.title)}\n\n${l.source}: ${e(m.source.name)}${m.mode==="detailed"?` · ${l.detailed}`:""}\n\n${modeReason}${m.audit.status==="needs-review"?`> **${l.review}** ${m.source.coverage==="partial"?e(m.source.note):""} ${e(m.audit.notes[0])}\n\n`:""}## ${l.quick}\n\n${claim(m.overview)}\n\n${list(l.key,m.keyPoints)}${m.actions.length||m.risks.length||m.questions.length||m.diagrams.length||blocking.length?`## ${l.understand}\n\n${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`### ${l.questions}\n\n${m.questions.map(q=>`- ${e(q.text)} — ${e(q.why)} ${refs(q.refs)}`).join("\n")}\n\n`:""}`:""}## ${l.deep}\n\n[${l.appendix}](evidence.md)\n\n${l.generated}\n`;
+ return `# ${e(m.title)}\n\n${l.source}: ${e(m.source.name)}${m.mode==="detailed"?` · ${l.detailed}`:""}\n\n${modeReason}${m.version === 2 ? "" : warning}## ${l.quick}\n\n${claim(m.overview)}\n\n${list(l.key,m.keyPoints)}${m.version === 2 ? warning : ""}${m.actions.length||m.risks.length||m.questions.length||m.diagrams.length||blocking.length?`## ${l.understand}\n\n${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`### ${l.questions}\n\n${m.questions.map(q=>`- ${e(q.text)} — ${e(q.why)} ${refs(q.refs)}`).join("\n")}\n\n`:""}`:""}## ${l.deep}\n\n[${l.appendix}](evidence.md)\n\n${l.generated}\n`;
 }
 
 function renderEvidence(m){
  const cite = evidenceRefs(m);
  const e=escapeMd,l=readerLabels(m),ns=new Map(m.anchors.map((a,i)=>[a.id,i+1])),refs=r=>r.map(id=>`[${ns.get(id)}](#src-${id})`).join("·"),other=(m.decisions??[]).filter(d=>d.priority==="other");
  const diagrams=m.diagrams.map(d=>{const nodes=new Map((d.nodes??[]).map(n=>[n.id,n]));return `### ${markdownStatus(m, d)}${e(d.title)} ${refs(cite(d))}\n\n${(d.edges??[]).map(x=>`- ${e(nodes.get(x.from).label)} → ${e(nodes.get(x.to).label)}${x.label?`：${e(x.label)}`:""} ${refs(x.refs)}`).concat((d.nodes??[]).map(n=>`- ${e(n.label)} ${refs(n.refs)}`),(d.items??[]).map(n=>`- ${e(n.label)}: ${n.value} ${e(d.unit)} ${refs(n.refs)}`),(d.rows??[]).map(r=>`- ${r.cells.map(e).join(" / ")} ${refs(r.refs)}`)).join("\n")}\n\n`}).join("");
- return `# ${l.appendix}\n\n${e(m.title)}\n\n${m.details.length?`## ${l.details}\n\n${m.details.map(c=>`- ${markdownStatus(m, c)}${e(c.text)} ${refs(cite(c))}`).join("\n")}\n\n`:""}${other.length?`## ${l.other}\n\n${other.map(d=>`- ${markdownStatus(m, d)}${e(d.text)}：${e(d.proposal)}（${e(d.owner)}；${l.proposal}） ${refs(cite(d))}`).join("\n")}\n\n`:""}${diagrams?`## ${l.fallback}\n\n${diagrams}`:""}## ${l.evidence}\n\n${m.anchors.map((a,i)=>`<a id="src-${a.id}"></a>\n- [${i+1}] ${e(a.location)} · ${l.line} ${a.startLine}–${a.endLine}: ${e(a.quote)}`).join("\n\n")}\n\n${m.audit.notes.length?`## ${l.audit}\n\n${m.audit.notes.map(n=>`- ${e(n)}`).join("\n")}\n\n`:""}${l.generated}\n`;
+ return `# ${l.appendix}\n\n${e(m.title)}\n\n${m.details.length?`## ${l.details}\n\n${m.details.map(c=>`- ${markdownStatus(m, c)}${e(c.text)} ${refs(cite(c))}`).join("\n")}\n\n`:""}${other.length?`## ${l.other}\n\n${other.map(d=>`- ${markdownDecision(m, l, d, false)} ${refs(cite(d))}`).join("\n")}\n\n`:""}${diagrams?`## ${l.fallback}\n\n${diagrams}`:""}## ${l.evidence}\n\n${m.anchors.map((a,i)=>`<a id="src-${a.id}"></a>\n- [${i+1}] ${e(a.location)} · ${l.line} ${a.startLine}–${a.endLine}: ${e(a.quote)}`).join("\n\n")}\n\n${m.audit.notes.length?`## ${l.audit}\n\n${m.audit.notes.map(n=>`- ${e(n)}`).join("\n")}\n\n`:""}${l.generated}\n`;
 }
 
 export { inspectReader, validate, readingBudget, renderHtml, renderMarkdown, renderEvidence };

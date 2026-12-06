@@ -149,6 +149,13 @@ export function statusLabel(model, item) {
   return statusLabels[model.language]?.[status];
 }
 
+export function visibleWarning(model) {
+  if (model.audit?.status !== "needs-review") return {};
+  const sourceNote = model.source?.coverage === "partial" ? model.source.note : undefined;
+  const auditNote = model.version === 2 && sourceNote ? undefined : model.audit.notes?.[0];
+  return { sourceNote, auditNote };
+}
+
 export function evidenceRefs(model) {
   const disputed = new Map();
   for (const conflict of model.version === 2 ? model.conflicts : []) {
