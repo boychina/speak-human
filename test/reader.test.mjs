@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { runInNewContext } from "node:vm";
 import {readFile,mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
@@ -15,7 +17,60 @@ test("fake quote, bad range, missing reference, duplicate ID and malformed model
 test("partial sources require a warning",()=>{assert.ok(invalid(m=>m.source.coverage="partial").length);const m=model();m.source.coverage="partial";m.source.note="Missing page";m.audit={status:"needs-review",notes:["Missing context"]};assert.deepEqual(validate(m,source),[]);assert.match(renderHtml(m,template),/Missing page/);assert.match(renderMarkdown(m),/Missing context/)});
 test("invalid endpoints and duplicate positions rejected",()=>{assert.ok(invalid(m=>m.diagrams[0].edges[0].to="missing").length);assert.ok(invalid(m=>Object.assign(m.diagrams[0].nodes[1],{row:0,col:1})).length)});
 test("diagrams optional, informational documents need no actions",()=>{const m=model();m.diagrams=[];m.actions=[];assert.deepEqual(validate(m,source),[]);assert.doesNotMatch(renderHtml(m,template),/<svg/);assert.doesNotMatch(renderMarkdown(m),/### 要做什么/)});
-test("HTML and Markdown escape untrusted text",()=>{const m=model();m.title="<script>alert(1)</script> [x](https://example.com)";const html=renderHtml(m,template),md=renderMarkdown(m);assert.doesNotMatch(html,/<script>/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(md,/<script>/);assert.ok(md.includes("\\[x\\]"))});
+test("HTML escapes model content and authorizes only the local evidence script", () => {
+  const m = model();
+  m.title = "<script>alert(1)</script> [x](https://example.com)";
+  const html = renderHtml(m, template);
+  const md = renderMarkdown(m);
+  const scripts = [...html.matchAll(/<script>([^]*?)<\/script>/gu)];
+  assert.equal(scripts.length, 1);
+  assert.doesNotMatch(scripts[0][1], /alert\(1\)/u);
+  assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/u);
+  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/u)[1];
+  const expectedHash = createHash("sha256").update(scripts[0][1]).digest("base64");
+  assert.equal(csp.split(";").map(value => value.trim()).find(value => value.startsWith("script-src ")),
+    `script-src 'sha256-${expectedHash}'`);
+  assert.match(csp, /default-src 'none'/u);
+  assert.doesNotMatch(md, /<script>/u);
+  assert.ok(md.includes("\\[x\\]"));
+});
+test("evidence navigation opens collapsed quotes on click and direct links", () => {
+  const html = renderHtml(model(), template);
+  const script = html.match(/<script>([^]*?)<\/script>/u)[1];
+  const listeners = new Map();
+  const disclosure = { open: false };
+  let scrolled = false;
+  const quote = {
+    matches: selector => selector === "ol.evidence > li",
+    closest: () => disclosure,
+    scrollIntoView: () => { scrolled = true; },
+  };
+  const location = { hash: "#src-purpose" };
+  runInNewContext(script, {
+    document: {
+      getElementById: id => id === "src-purpose" ? quote : null,
+      addEventListener: (type, handler) => listeners.set(type, handler),
+    },
+    window: { addEventListener: (type, handler) => listeners.set(type, handler) },
+    location,
+    requestAnimationFrame: callback => callback(),
+  });
+  assert.equal(disclosure.open, true);
+  assert.equal(scrolled, true);
+
+  disclosure.open = false;
+  const event = { button: 0, target: { closest: () => ({ hash: "#src-purpose" }) } };
+  listeners.get("click")({ ...event, metaKey: true });
+  assert.equal(disclosure.open, false);
+  listeners.get("click")(event);
+  assert.equal(disclosure.open, true);
+
+  disclosure.open = false;
+  location.hash = "#src-missing";
+  listeners.get("hashchange")();
+  assert.equal(disclosure.open, false);
+});
+
 test("bar and comparison render with source data and reject invalid values",()=>{const m=model(),refs=["scope"];m.diagrams=[{type:"bars",title:"示意数据",refs,unit:"个",items:[{label:"A",value:2,refs},{label:"B",value:3,refs}]},{type:"comparison",title:"示意对比",refs,columns:["对象","数量"],rows:[{cells:["A","2"],refs}]}];assert.deepEqual(validate(m,source),[]);assert.match(renderHtml(m,template),/<table>/);assert.match(renderMarkdown(m),/\| A \| 2 \|/);m.diagrams[0].items[0].value=-1;assert.ok(validate(m,source).length)});
 test("CLI writes both files and refuses overwrite",async()=>{const out=await mkdtemp(join(tmpdir(),"speak-human-"));try{const root=fileURLToPath(new URL("../",import.meta.url)),args=["scripts/render.mjs","examples/model.json","--source","examples/before.md","--out",out];const first=spawnSync(process.execPath,args,{cwd:root,encoding:"utf8"});assert.equal(first.status,0,first.stderr);assert.equal(await readFile(join(out,"report.html"),"utf8"),await read("../examples/after.html"));assert.equal(await readFile(join(out,"report.md"),"utf8"),await read("../examples/after.md"));assert.equal(await readFile(join(out,"evidence.md"),"utf8"),await read("../examples/evidence.md"));const second=spawnSync(process.execPath,args,{cwd:root,encoding:"utf8"});assert.notEqual(second.status,0);assert.match(second.stderr,/Refusing to overwrite/)}finally{await rm(out,{recursive:true,force:true})}});
 

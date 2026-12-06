@@ -1,5 +1,34 @@
+import { createHash } from "node:crypto";
 import { brevityErrors, readingBudget } from "./reading-budget.mjs";
 import { evidenceRefs, statusLabel, validateReaderV2, visibleWarning } from "./reader-model.mjs";
+
+const evidenceNavigation = `(() => {
+  function reveal(hash) {
+    if (!hash.startsWith("#src-")) return;
+    const target = document.getElementById(hash.slice(1));
+    if (!target?.matches("ol.evidence > li")) return;
+    const disclosure = target.closest("details");
+    if (!disclosure || disclosure.open) return;
+    disclosure.open = true;
+    return target;
+  }
+
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 ||
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest?.("a.ref");
+    if (link) reveal(link.hash);
+  });
+
+  function followHash() {
+    const target = reveal(location.hash);
+    if (target) requestAnimationFrame(() => target.scrollIntoView());
+  }
+
+  window.addEventListener("hashchange", followHash);
+  followHash();
+})();`;
+const evidenceNavigationHash = createHash("sha256").update(evidenceNavigation).digest("base64");
 
 function normalize(s){return s.replace(/\r\n?/g,"\n").replace(/\s+/gu," ").trim()}
 
@@ -144,8 +173,11 @@ function renderHtml(m,template){
  const evidence = `<details><summary>${h(l.evidence)} (${m.anchors.length})</summary><ol class="evidence">${m.anchors.map((a,i)=>`<li id="src-${a.id}"><strong>[${i+1}] ${h(a.location)} · ${h(l.line)} ${a.startLine}–${a.endLine}</strong><blockquote>${h(a.quote)}</blockquote></li>`).join("")}</ol></details>`;
  const auditNotes = m.audit.notes.length ? `<details><summary>${h(l.audit)}</summary><ul>${m.audit.notes.map(n=>`<li>${h(n)}</li>`).join("")}</ul></details>` : "";
  const fillTemplate = body => {
-   const vars = { LANG: m.language, TITLE: h(m.title), BODY: body };
-   return template.replace(/\{\{(LANG|TITLE|BODY)\}\}/g, (_, key) => vars[key]);
+   const vars = {
+     LANG: m.language, TITLE: h(m.title), BODY: body,
+     EVIDENCE_SCRIPT: evidenceNavigation, EVIDENCE_SCRIPT_HASH: evidenceNavigationHash,
+   };
+   return template.replace(/\{\{(LANG|TITLE|BODY|EVIDENCE_SCRIPT|EVIDENCE_SCRIPT_HASH)\}\}/g, (_, key) => vars[key]);
  };
  if (compact) return fillTemplate(`<header>${heading}</header>
 <div class="level">${overview}${m.keyPoints.length ? claimItems(m.keyPoints) : ""}</div>

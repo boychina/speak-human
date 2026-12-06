@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="{{LANG}}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; script-src 'sha256-{{EVIDENCE_SCRIPT_HASH}}'">
 <title>{{TITLE}} · Speak Human!</title>
 <style>
 :root{color-scheme:light;--bg:#fff;--text:#20252a;--muted:#52616e;--panel:#f5f7f9;--border:#c9d3dc;--accent:#275c83}
@@ -16,4 +16,4 @@ figure{margin:18px 0;padding:14px;border:1px solid var(--border);border-radius:8
 .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border);vertical-align:top}details{margin:12px 0}summary{cursor:pointer;font-weight:650}blockquote{margin:5px 0 12px;color:var(--muted);white-space:pre-wrap}.evidence li:target{outline:2px solid var(--accent);outline-offset:4px}footer{margin-top:32px}
 @media(max-width:480px){main{padding:24px 16px}figure{padding:8px}.lede{font-size:18px}}
 @media print{@page{margin:14mm}:root{--bg:white;--text:black;--muted:#444;--panel:#f7f7f7;--border:#aaa;--accent:#244d6b;color-scheme:light}main{max-width:none;padding:0}figure,tr,blockquote{break-inside:avoid}.diagram-scroll svg{max-width:100%}a{color:black}details{display:block}details>summary{list-style:none}}
-</style></head><body><main>{{BODY}}</main></body></html>
+</style></head><body><main>{{BODY}}</main><script>{{EVIDENCE_SCRIPT}}</script></body></html>
