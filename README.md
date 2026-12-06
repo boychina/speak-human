@@ -26,7 +26,7 @@ Open .example-output/report.html offline, or read report.md together with eviden
 
 Agent → source-grounded model → semantic review → deterministic structural validation → HTML / Markdown. Reader mode first; the model and rules are designed for later Writer mode. No automatic PDF/Word extraction, external API, user tracking, or published comprehension benchmark in this release. Host parsing and human/Agent fidelity review are still required; source quote matching is not a truth check.
 
-See [roadmap](docs/design-notes.md), [visual grammar](references/diagram-map.md) and [evaluation plan](evals/README.md). Do not include private documents in contributions. No license has been selected in this change; public visibility alone does not grant reuse rights.
+See [roadmap](ROADMAP.md), [visual grammar](references/diagram-map.md) and [evaluation plan](evals/README.md). Do not include private documents in contributions. No license has been selected in this change; public visibility alone does not grant reuse rights.
 
 ## V0.1.1: brevity first
 Default Chinese quick/main budgets 150/600 characters (English 65/260 words), short numeric source links, collapsed HTML evidence, separate Markdown appendix, decision-first mode and regression checks. Detailed mode only when requested or fidelity requires it. See [budget rules](references/reading-budget.md).

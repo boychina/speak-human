@@ -26,3 +26,20 @@ test("crop unused leading columns and retain edge label",()=>{const m=model();m.
 
 test("main budget counts comparison cells; detailed mode changes labels",()=>{const m=model();m.diagrams=[{type:"comparison",title:"比较",refs:["scope"],columns:["甲","乙"],rows:[{cells:["字".repeat(600),"乙"],refs:["scope"]}]}];assert.ok(validate(m,source).some(e=>e.startsWith("main:")));m.mode="detailed";assert.deepEqual(validate(m,source),[]);assert.doesNotMatch(renderHtml(m,template),/30 秒速览/);assert.doesNotMatch(renderMarkdown(m),/3 分钟看懂/)});
 test("English budgets count words",()=>{const m=model();m.language="en";m.overview.text=Array(66).fill("word").join(" ");assert.ok(validate(m,source).some(e=>e.startsWith("quick:")));});
+
+test("wide diagrams have a keyboard-scrollable viewport and a collapsed alternative", () => {
+  const html = renderHtml(model(), template);
+  assert.match(html, /class="diagram-scroll" tabindex="0" role="region" aria-labelledby="diagram-caption-0"[^>]*><svg/);
+  assert.match(html, /<figcaption id="diagram-caption-0">/);
+  assert.match(html, /<svg[^>]*style="--diagram-width:710px"/);
+  assert.match(html, /<details class="diagram-text">/);
+});
+
+test("every Markdown evidence link resolves to an anchor in the shareable appendix", () => {
+  const m = model();
+  const report = renderMarkdown(m);
+  const appendix = renderEvidence(m);
+  const targets = [...(report + appendix).matchAll(/\]\((?:evidence\.md)?#(src-[a-z0-9-]+)\)/g)];
+  assert.ok(targets.length > m.anchors.length);
+  for (const [, id] of targets) assert.equal(appendix.split(`id="${id}"`).length - 1, 1, id);
+});

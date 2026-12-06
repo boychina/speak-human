@@ -1,0 +1,26 @@
+name: Reader CI
+
+on: [pull_request, push]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: git ls-files -z '*.mjs' | xargs -0 -n 1 node --check
+      - run: npm test
+      - name: Reproduce the published example
+        run: |
+          npm run example
+          cmp .example-output/report.html examples/after.html
+          cmp .example-output/report.md examples/after.md
+          cmp .example-output/evidence.md examples/evidence.md
