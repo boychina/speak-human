@@ -211,8 +211,9 @@ function renderHtml(m,template){
  const primary = decisionFirst(m) ? pending + graphics : graphics + pending;
  const { sourceNote, auditNote } = visibleWarning(m);
  const partialWarning = m.version === 2 && sourceNote;
+ const reviewNote = auditNote ? `<p>${partialWarning ? `<strong>${h(l.review)}</strong> ` : ""}${h(auditNote)}</p>` : "";
  const warning = m.audit.status === "needs-review" ?
-   `<aside class="warning"><strong>${h(partialWarning ? l.scope : l.review)}</strong>${sourceNote ? `<p>${partialWarning ? "" : h(l.scope) + ": "}${h(sourceNote)}</p>` : ""}${auditNote ? `<p>${h(auditNote)}</p>` : ""}</aside>` : "";
+   `<aside class="warning"><strong>${h(partialWarning ? l.scope : l.review)}</strong>${sourceNote ? `<p>${partialWarning ? "" : h(l.scope) + ": "}${h(sourceNote)}</p>` : ""}${reviewNote}</aside>` : "";
  const body=`<header><p class="brand">${h(l.brand)}</p>${heading}${modeReason}</header>${m.version === 2 ? "" : warning}
 <section class="level"><p class="eyebrow">${h(l.quick)}</p>${overview}${list(l.key,m.keyPoints)}</section>${m.version === 2 ? warning : ""}
 ${hasMain?`<section class="level"><h2>${h(l.understand)}</h2>${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`<section><h3>${h(l.questions)}</h3><ul>${m.questions.map(q=>`<li>${h(q.text)} — ${h(q.why)} ${refs(q.refs)}</li>`).join("")}</ul></section>`:""}</section>`:""}
@@ -263,7 +264,7 @@ function renderMarkdown(m){
  }
  const { sourceNote, auditNote } = visibleWarning(m);
  const warning = m.audit.status !== "needs-review" ? "" : m.version === 2 ?
-   `> **${sourceNote ? l.scope : l.review}** ${e(sourceNote ?? auditNote)}\n\n` :
+   `> **${sourceNote ? l.scope : l.review}** ${e(sourceNote ?? auditNote)}${sourceNote && auditNote ? `\n>\n> **${l.review}** ${e(auditNote)}` : ""}\n\n` :
    `> **${l.review}** ${sourceNote ? e(sourceNote) : ""} ${e(auditNote)}\n\n`;
  const decisions=blocking.length?`### ${l.decision}\n\n${blocking.map(d=>`- ${markdownDecision(m, l, d, true)} ${refs(cite(d))}`).join("\n")}\n\n`:"";
  const primary = decisionFirst(m) ? decisions + diagrams : diagrams + decisions;

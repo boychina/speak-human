@@ -19,9 +19,9 @@ function visibleText(model) {
   add("title", model.title);
   add("source.name", model.source?.name);
   if (model.mode === "detailed") add("modeReason", model.modeReason);
-  const { sourceNote, auditNote } = visibleWarning(model);
+  const { sourceNote, auditNote, auditNotePath = "audit.notes[0]" } = visibleWarning(model);
   add("source.note", sourceNote);
-  add("audit.notes[0]", auditNote);
+  add(auditNotePath, auditNote);
 
   claim("overview", model.overview, { quick: true });
   for (const key of ["keyPoints", "actions", "risks", "questions"]) {

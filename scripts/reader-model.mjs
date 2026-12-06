@@ -151,9 +151,18 @@ export function statusLabel(model, item) {
 
 export function visibleWarning(model) {
   if (model.audit?.status !== "needs-review") return {};
-  const sourceNote = model.source?.coverage === "partial" ? model.source.note : undefined;
-  const auditNote = model.version === 2 && sourceNote ? undefined : model.audit.notes?.[0];
-  return { sourceNote, auditNote };
+  const sourceNote = model.source?.coverage === "partial" && nonempty(model.source.note) ? model.source.note : undefined;
+  if (model.version !== 2 || !sourceNote) return { sourceNote, auditNote: model.audit.notes?.[0] };
+
+  const review = model.audit.semantic;
+  const findings = array(review?.findings);
+  const index = findings.findIndex(finding => {
+    const check = finding?.check;
+    return semanticChecks.includes(check) && check !== "coverage" && review?.checks?.[check] === "unresolved" &&
+      nonempty(finding.reason) && finding.reason.trim() !== sourceNote.trim();
+  });
+  if (index < 0) return { sourceNote };
+  return { sourceNote, auditNote: findings[index].reason, auditNotePath: `audit.semantic.findings[${index}].reason` };
 }
 
 export function evidenceRefs(model) {

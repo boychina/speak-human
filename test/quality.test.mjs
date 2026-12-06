@@ -205,6 +205,32 @@ test("v2 partial reports lead with the answer and render one coverage warning", 
   assert.equal(readingBudget(m).main, full);
 });
 
+test("partial coverage keeps an independent review concern visible in both reports", () => {
+  const m = makeV2();
+  const reason = "现有原文没有登记链接，需要向权限平台确认入口。";
+  m.source.coverage = "partial";
+  m.source.note = "缺少迁移附表。";
+  m.audit.status = "needs-review";
+  m.audit.notes = ["缺少迁移附表，补齐后核对。", reason];
+  m.audit.semantic.checks.coverage = "unresolved";
+  m.audit.semantic.findings = [{ check: "coverage", path: "sourceText", reason: "附表未提供", repair: "核对附表" }];
+  const baseline = readingBudget(m);
+  m.audit.semantic.checks.fidelity = "unresolved";
+  m.audit.semantic.findings.push({ check: "fidelity", path: "actions[1]", reason, repair: "核对可用入口" });
+  assert.deepEqual(validate(m, source), []);
+
+  const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
+  const warning = renderHtml(m, template).match(/<aside class="warning">([^]*?)<\/aside>/u)[1];
+  for (const output of [warning, renderMarkdown(m)]) {
+    assert.ok(output.includes(m.source.note));
+    assert.ok(output.includes(reason));
+    assert.doesNotMatch(output, /缺少迁移附表，补齐后核对/);
+  }
+  const reading = readingBudget(m);
+  assert.equal(reading.quick, baseline.quick);
+  assert.equal(reading.main, baseline.main + Array.from(reason).length);
+});
+
 test("CLI rejects oversized, undecodable and non-file inputs before rendering", async () => {
   const dir = await mkdtemp(join(tmpdir(), "speak-human-inputs-"));
   try {
