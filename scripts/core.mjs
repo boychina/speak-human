@@ -97,14 +97,14 @@ function svgDiagram(d,index){
   const h=escapeHtml;
   if(d.type==="bars"){
     const max=Math.max(1,...d.items.map(x=>x.value)),height=45+d.items.length*55;
-    return `<svg viewBox="0 0 720 ${height}" role="img" aria-label="${h(d.title)}"><title>${h(d.title)}</title>${d.items.map((x,i)=>{const y=20+i*55,w=370*x.value/max;return `<text x="10" y="${y+19}" font-size="14" fill="currentColor">${h(x.label)}</text><rect x="220" y="${y}" width="${w}" height="28" rx="3" fill="#477ba5"/><text x="${230+w}" y="${y+19}" font-size="14" fill="currentColor">${h(x.value)} ${h(d.unit)}</text>`}).join("")}</svg>`
+    return `<svg viewBox="0 0 720 ${height}" style="--diagram-width:720px" role="img" aria-label="${h(d.title)}"><title>${h(d.title)}</title>${d.items.map((x,i)=>{const y=20+i*55,w=370*x.value/max;return `<text x="10" y="${y+19}" font-size="14" fill="currentColor">${h(x.label)}</text><rect x="220" y="${y}" width="${w}" height="28" rx="3" fill="#477ba5"/><text x="${230+w}" y="${y+19}" font-size="14" fill="currentColor">${h(x.value)} ${h(d.unit)}</text>`}).join("")}</svg>`
   }
   const minCol=Math.min(...d.nodes.map(n=>n.col)),minRow=Math.min(...d.nodes.map(n=>n.row)),cols=Math.max(...d.nodes.map(n=>n.col))-minCol+1,rows=Math.max(...d.nodes.map(n=>n.row))-minRow+1,w=cols*230+20,hh=rows*105+20;
   const marker=`arrow-${index}`, pos=n=>({x:125+(n.col-minCol)*230,y:62+(n.row-minRow)*105});
   const lookup=new Map(d.nodes.map(n=>[n.id,n]));
   const edges=d.edges.map(e=>{const a=pos(lookup.get(e.from)),b=pos(lookup.get(e.to)),dx=b.x-a.x,dy=b.y-a.y,scale=Math.min(dx===0?Infinity:104/Math.abs(dx),dy===0?Infinity:27/Math.abs(dy)),x1=a.x+dx*scale,y1=a.y+dy*scale,x2=b.x-dx*scale,y2=b.y-dy*scale;return `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="currentColor" opacity=".65" stroke-width="1.5" fill="none" marker-end="url(#${marker})"/>${e.label?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" font-size="12" fill="currentColor" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${h(e.label)}</text>`:""}`}).join("");
   const nodes=d.nodes.map(n=>{const p=pos(n),chars=Array.from(n.label),chunks=[];while(chars.length)chunks.push(chars.splice(0,12).join(""));return `<rect x="${p.x-104}" y="${p.y-27}" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/>${chunks.map((s,i)=>`<text x="${p.x}" y="${p.y+5+(i-(chunks.length-1)/2)*17}" font-size="15" fill="currentColor" text-anchor="middle">${h(s)}</text>`).join("")}`}).join("");
-  return `<svg viewBox="0 0 ${w} ${hh}" role="img" aria-label="${h(d.title)}"><title>${h(d.title)}</title><defs><marker id="${marker}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker></defs>${edges}${nodes}</svg>`;
+  return `<svg viewBox="0 0 ${w} ${hh}" style="--diagram-width:${w}px" role="img" aria-label="${h(d.title)}"><title>${h(d.title)}</title><defs><marker id="${marker}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker></defs>${edges}${nodes}</svg>`;
 }
 
 function readerLabels(m){
@@ -125,7 +125,9 @@ function renderHtml(m,template){
    if(d.type==="comparison")body=`<div class="table-wrap"><table><thead><tr>${d.columns.map(c=>`<th scope="col">${h(c)}</th>`).join("")}<th scope="col">${h(l.sourceRef)}</th></tr></thead><tbody>${d.rows.map(r=>`<tr>${r.cells.map(c=>`<td>${h(c)}</td>`).join("")}<td>${refs(r.refs)}</td></tr>`).join("")}</tbody></table></div>`;
    else if(d.type==="bars"){body=svgDiagram(d,i);desc=`<ul>${d.items.map(n=>`<li>${h(n.label)}: ${h(n.value)} ${h(d.unit)} ${refs(n.refs)}</li>`).join("")}</ul>`}
    else {const ns=new Map(d.nodes.map(n=>[n.id,n]));body=svgDiagram(d,i);desc=`<ul>${d.edges.map(e=>`<li>${h(ns.get(e.from).label)} → ${h(ns.get(e.to).label)}${e.label?`（${h(e.label)}）`:""} ${refs(e.refs)}</li>`).join("")}${d.nodes.map(n=>`<li>${h(n.label)} ${refs(n.refs)}</li>`).join("")}</ul>`}
-   return `<figure><figcaption>${h(d.title)} ${refs(d.refs)}</figcaption>${body}${desc?`<details class="diagram-text"><summary>${h(l.fallback)}</summary>${desc}</details>`:""}</figure>`;
+   const captionId = `diagram-caption-${i}`;
+   if (desc) body = `<div class="diagram-scroll" tabindex="0" role="region" aria-labelledby="${captionId}">${body}</div>`;
+   return `<figure><figcaption id="${captionId}">${h(d.title)} ${refs(d.refs)}</figcaption>${body}${desc?`<details class="diagram-text"><summary>${h(l.fallback)}</summary>${desc}</details>`:""}</figure>`;
  };
  const ds=m.decisions??[],blocking=ds.filter(d=>d.priority==="blocking"),other=ds.filter(d=>d.priority==="other");
  const warning=m.audit.status==="needs-review"?`<aside class="warning"><strong>${h(l.review)}</strong>${m.source.coverage==="partial"?`<p>${h(l.scope)}: ${h(m.source.note)}</p>`:""}<p>${h(m.audit.notes[0])}</p></aside>`:"";
