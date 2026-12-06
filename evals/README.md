@@ -79,7 +79,7 @@ npx --no-install playwright install chromium webkit
 node evals/browser-check.mjs
 ```
 
-检查 20 份 v2 回归报告及一份 v1 CLI 报告。浏览器以离线模式在 320px 和 1280px 下校验引用唯一性、附录默认折叠、点击后定位、直接打开带锚点的链接和页面溢出。GitHub Actions 的浏览器作业会安装两个引擎及系统依赖。本机已安装 Chrome 时，可用 `node evals/browser-check.mjs chrome` 跳过浏览器下载。浏览器工具只用于验证。[Playwright 浏览器安装说明](https://playwright.dev/docs/browsers)
+检查 20 份 v2 回归报告及一份 v1 CLI 报告。浏览器直接打开本地文件，拦截并检查外部 HTTP 请求，在 320px 和 1280px 下校验引用唯一性、附录默认折叠、点击后定位、直接打开带锚点的链接和页面溢出。GitHub Actions 的浏览器作业会安装两个引擎及系统依赖。本机已安装 Chrome 时，可用 `node evals/browser-check.mjs chrome` 跳过浏览器下载。浏览器工具只用于验证。[Playwright 浏览器安装说明](https://playwright.dev/docs/browsers)
 
 ## 首轮独立材料评阅
 

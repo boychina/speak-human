@@ -58,8 +58,10 @@ async function checkBrowser(name, reports) {
   const browser = await engines[name]();
   try {
     for (const width of [320, 1280]) {
-      const context = await browser.newContext({ offline: true, viewport: { width, height: 850 } });
+      const context = await browser.newContext({ viewport: { width, height: 850 } });
       try {
+        // WebKit's offline emulation also rejects local file navigation on Linux.
+        await context.route(/^https?:/u, route => route.abort("internetdisconnected"));
         const page = await context.newPage();
         const requests = [];
         const pageErrors = [];
