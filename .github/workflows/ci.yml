@@ -45,3 +45,12 @@ jobs:
       - name: Verify DOCX source-location prototype
         if: matrix.node == 22
         run: python3 spikes/docx/verify.py
+      - uses: actions/setup-python@v5
+        if: matrix.node == 22
+        with:
+          python-version: '3.12'
+      - name: Verify PDF source-location prototype
+        if: matrix.node == 22
+        run: |
+          python -m pip install -r spikes/pdf/requirements.txt
+          python spikes/pdf/verify.py
