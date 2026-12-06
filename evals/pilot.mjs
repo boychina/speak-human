@@ -1,10 +1,11 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 import { renderHtml, validate } from "../scripts/core.mjs";
 import { countReadingUnits, readingBudget } from "../scripts/reading-budget.mjs";
-import { corpusDigest } from "./benchmark.mjs";
+import { corpusDigest, loadCorpus, sourceFor } from "./benchmark.mjs";
 import { regressionCases } from "./regression.mjs";
 import { readerGuide, renderReadingTask } from "./reading-task.mjs";
 
@@ -16,19 +17,51 @@ function authoredSourceText(source) {
     .map(line => line.replace(/^#{1,6}\s+/u, "").replace(/\s*\|\s*/gu, " ")).join("\n");
 }
 
-export async function preparePilot(directory) {
-  const [cases, baselinesRaw, template, taskTemplate] = await Promise.all([
-    regressionCases(),
-    readFile(new URL("./pilot-summaries.json", import.meta.url), "utf8"),
+async function pilotMaterial(path) {
+  if (!path) {
+    const [cases, raw] = await Promise.all([
+      regressionCases(),
+      readFile(new URL("./pilot-summaries.json", import.meta.url), "utf8"),
+    ]);
+    return { cases, summaries: JSON.parse(raw), origin: "regression" };
+  }
+
+  const [fixtures, raw] = await Promise.all([loadCorpus(), readFile(path, "utf8")]);
+  const bundle = JSON.parse(raw);
+  if (bundle?.corpusDigest !== undefined && bundle.corpusDigest !== corpusDigest(fixtures)) {
+    throw Error("Independent materials use a different source corpus");
+  }
+  const entries = bundle?.cases;
+  if (!entries || typeof entries !== "object" || Array.isArray(entries)) throw Error("Expected a cases object in independent materials");
+  const summaries = {};
+  const cases = fixtures.map(fixture => {
+    if (!Object.hasOwn(entries, fixture.id)) throw Error("missing independent case: " + fixture.id);
+    const { model, summary } = entries[fixture.id] ?? {};
+    if (model?.version !== 2 || model.language !== fixture.language ||
+        model.source?.coverage !== (fixture.partial ? "partial" : "complete")) {
+      throw Error(fixture.id + ": expected a v2 model with the case language and source coverage");
+    }
+    summaries[fixture.id] = summary;
+    return { fixture, model, source: sourceFor(fixture) };
+  });
+  if (Object.keys(entries).length !== fixtures.length) throw Error("Independent materials include unknown cases");
+  return { cases, summaries, origin: "provided" };
+}
+
+export async function preparePilot(directory, { materials } = {}) {
+  const [{ cases, summaries, origin }, template, taskTemplate] = await Promise.all([
+    pilotMaterial(materials),
     readFile(new URL("../templates/report.html", import.meta.url), "utf8"),
     readFile(new URL("./task.html", import.meta.url), "utf8"),
   ]);
-  const summaries = JSON.parse(baselinesRaw);
   for (const { fixture, model, source } of cases) {
-    if (!summaries[fixture.id]?.trim()) throw Error(fixture.id + ": missing ordinary summary");
+    const summary = summaries[fixture.id];
+    if (typeof summary !== "string" || !summary.trim()) throw Error(fixture.id + ": missing ordinary summary");
     const errors = validate(model, source);
     if (errors.length) throw Error(fixture.id + ": " + errors.join("\n"));
   }
+  const digest = createHash("sha256");
+  for (const { fixture, model } of cases) digest.update(JSON.stringify([fixture.id, summaries[fixture.id], model]));
 
   await mkdir(directory);
   const groups = join(directory, "reader-packets");
@@ -75,7 +108,13 @@ export async function preparePilot(directory) {
   }
 
   await writeFile(join(directory, "assignments.json"), JSON.stringify(assignments, null, 2) + "\n", { flag: "wx" });
-  const study = { studyId, corpusDigest: corpusDigest(cases.map(({ fixture }) => fixture)), assignments };
+  const study = {
+    studyId,
+    corpusDigest: corpusDigest(cases.map(({ fixture }) => fixture)),
+    materials: origin,
+    materialsDigest: digest.digest("hex"),
+    assignments,
+  };
   await writeFile(join(directory, "study.json"), JSON.stringify(study, null, 2) + "\n", { flag: "wx" });
   const lengths = cases.map(({ fixture, model, source }) => {
     const { unit, main } = readingBudget(model);
@@ -90,15 +129,15 @@ export async function preparePilot(directory) {
   return { directory, cases: cases.length, groups: conditions.length, packets: assignments.length };
 }
 
+async function main() {
+  const { positionals, values } = parseArgs({
+    allowPositionals: true,
+    options: { materials: { type: "string" } },
+  });
+  if (positionals.length !== 1) throw Error("Usage: node evals/pilot.mjs new-output-dir [--materials materials.json]");
+  console.log(JSON.stringify(await preparePilot(positionals[0], values)));
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [directory, ...extra] = process.argv.slice(2);
-  if (directory && !extra.length) {
-    preparePilot(directory).then(result => console.log(JSON.stringify(result))).catch(error => {
-      console.error(error.message);
-      process.exitCode = 1;
-    });
-  } else {
-    console.error("Usage: node evals/pilot.mjs new-output-dir");
-    process.exitCode = 1;
-  }
+  main().catch(error => { console.error(error.message); process.exitCode = 1; });
 }

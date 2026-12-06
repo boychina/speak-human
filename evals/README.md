@@ -14,7 +14,7 @@ node evals/pilot.mjs /path/to/new-pilot-dir
 
 The first command generates `original.md` and `questions.json` per case. Gold answers stay in the corpus. Run locally with synthetic or authorized inputs. For condition A, use the original. For B, give the same model the same source and task and ask for an ordinary concise summary without Reader instructions. For C, use the project Skill and share the rendered brief with its appendix. Store C models as `<caseId>.json` in the model directory. Keep the prompts, model/version and report formats consistent across runs. The structural check validates candidate models and reports each missing or failed case. The [requirements example](../examples/requirements/model.json) is a committed C regression fixture, authored alongside the reference.
 
-The regression command renders all 20 hand-authored C fixtures, preserving the model, source, HTML, report Markdown and evidence Markdown. It is a reproducible rendering and validation check. The pilot command packages A original text, B ordinary summaries and C offline HTML into three counterbalanced groups of 20 tasks. It rotates order between groups. Give each reader one group from `reader-packets/`; keep `study.json`, `assignments.json`, and `artifact-lengths.json` with the organiser. The latter records authored text lengths in each arm. The B summaries and C models were authored in the same development session and were exposed to the reference. Use these packets for an exploratory pilot. For a formal comparison, generate fresh outputs without gold access and keep graders independent.
+The regression command renders all 20 hand-authored C fixtures, preserving the model, source, HTML, report Markdown and evidence Markdown. It is a reproducible rendering and validation check. The pilot command packages A original text, B ordinary summaries and C offline HTML into three counterbalanced groups of 20 tasks. It rotates order between groups. Give each reader one group from `reader-packets/`; keep `study.json`, `assignments.json`, and `artifact-lengths.json` with the organiser. The latter records authored text lengths in each arm. The default B summaries and C models were authored with access to the reference, and serve as regression and exploratory material. To use a separate generation pass, supply the archived independent bundle with `--materials evals/independent-materials.json`.
 
 Use the same questions across conditions. Randomize conditions across readers, counterbalance by document type, and give each reader a source only once. Hide condition labels from graders where possible. Record human observations and artifact grading in separate files. Report counts, case coverage and uncertainty before comparing scores.
 
@@ -84,3 +84,24 @@ Compare C with A for 50% lower median task time and with B for higher understand
 | 图解关系核验 | 无图 | 无图 | 1/1 |
 
 评阅另发现两项未纳入预设参考题的条件，分别是周报的周三延期风险和看板绿色表示通过复核。已在 Reader 回归材料补齐，保留历史评分以便复查。该抽样仍待扩展，真实读者时间和理解准确率暂无观测。
+
+## 20 例独立材料评阅
+
+两位隔离的生成者各处理 10 份原文。每位生成者先完成普通摘要，再读取 Skill 生成 Reader 报告。两组使用相同原文和阅读任务，生成者看不到参考题或答案。另两位评分者按匿名选项独立评阅；原文与输出格式的差异仍有可能暴露分组。素材与评分均可复算。
+
+```sh
+node evals/pilot.mjs /path/to/new-pilot-dir --materials evals/independent-materials.json
+node evals/benchmark.mjs score evals/independent-observations.json
+```
+
+| 材料指标 | A 原文 | B 普通摘要 | C Reader |
+| --- | ---: | ---: | ---: |
+| 预设关键事实保留 | 48/49 | 48/49 | 49/49 |
+| 实质虚构或事实状态失真 | 0 | 1 | 0 |
+| 默认正文的语义重复 | 501/586 | 2/85 | 0/77 |
+| 待定事项保留 | 14/14 | 14/14 | 14/14 |
+| 可核查图表事实或关系正确 | 8/8 | 8/8 | 14/14 |
+
+原文的一项漏计是未直接给出转化率的计算结论。普通摘要的一项失真是把记录的续期决议写成已执行的续期。原文的重复计数中，499 次来自一份专门的长文压力样例。图表的准确分母只包括实际呈现的内容，不能判断是否有必要配图。Reader 仍有一张可省的颜色释义表。6 份 Reader 模型的文档类型与语料标签不同，主要集中在产品规则、技术运营和已有规则说明的交界处。
+
+这批独立材料的默认正文长度中位数，中文 A/B/C 分别为 67/67/66 字，英文为 35/33/36 词。固定界面文字不在长度统计中，短文输出的界面开销仍值得验证。以上为材料评阅，真实读者耗时和理解准确率待采集。

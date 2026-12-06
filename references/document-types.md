@@ -11,6 +11,12 @@ Choose the nearest type based on the reader's task and the source's purpose. Use
 | Knowledge | Lead with the idea or mechanism. Pick an example or useful diagram, then cover applicable exceptions. Omit risk, action or decision sections when they add no value. |
 | General | Lead with the most useful answer for the reader's stated task. |
 
+Classify the document’s main purpose separately from the reader’s current question. An approval question can come from a technical design, and a rule can appear in a knowledge explainer.
+
+- Use requirements for intended product behavior, scope, business rules or acceptance. A table can carry the requirements.
+- Use technical design for how a system runs, including rollout, retention, rollback, monitoring and operational thresholds.
+- Use knowledge for explaining an existing concept or rule. Reserve general for material whose main purpose does not fit the named types.
+
 ## Requirements clarification
 
 Read the agenda, body, tables and appendices before ranking decisions. Inventory all explicit pending rows, with their priority, proposed answer, owner and evidence. Use `decisions` for the whole inventory. Keep remaining rows in the appendix when the source and reader task classify them as nonblocking. If more than six are truly blocking, use justified detailed mode or split by reader task. Use explicit unknown values in the source language for missing owners or proposals. Review inferred gaps after explicit decisions.

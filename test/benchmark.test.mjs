@@ -156,3 +156,54 @@ test("regression briefs preserve scheduled risk and the difference between revie
   assert.match(overview("weekly-progress"), /may miss next Wednesday/);
   assert.match(overview("label-explainer"), /绿色表示通过复核/);
 });
+
+test("pilot uses complete independent material and rejects invalid replacement before writing", async () => {
+  const root = await mkdtemp(join(tmpdir(), "speak-human-independent-pilot-"));
+  try {
+    const candidates = await regressionCases();
+    const materials = Object.fromEntries(candidates.map(({ fixture, model }) => [
+      fixture.id, { model, summary: `Independent summary for ${fixture.id}` },
+    ]));
+    const bundle = join(root, "materials.json");
+    const study = join(root, "study");
+    await writeFile(bundle, JSON.stringify({ cases: materials }));
+    await preparePilot(study, { materials: bundle });
+    const manifest = JSON.parse(await readFile(join(study, "study.json"), "utf8"));
+    const armB = manifest.assignments.find(row => row.condition === "B");
+    const packet = join(study, "reader-packets", armB.group, `${String(armB.order).padStart(2, "0")}-${armB.caseId}`);
+    assert.equal(await readFile(join(packet, "read.md"), "utf8"), `Independent summary for ${armB.caseId}\n`);
+    assert.equal(manifest.materials, "provided");
+    assert.match(manifest.materialsDigest, /^[a-f0-9]{64}$/);
+
+    const invalidFolder = join(root, "invalid");
+    materials[armB.caseId].model.anchors[0].quote = "This excerpt does not occur in the source.";
+    await writeFile(bundle, JSON.stringify({ cases: materials }));
+    await assert.rejects(preparePilot(invalidFolder, { materials: bundle }), /not found in declared source lines/);
+    await assert.rejects(readFile(join(invalidFolder, "study.json")), { code: "ENOENT" });
+
+    delete materials[armB.caseId];
+    await writeFile(bundle, JSON.stringify({ cases: materials }));
+    await assert.rejects(preparePilot(invalidFolder, { materials: bundle }), /missing independent case/);
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
+
+test("archived independent study reproduces the material scores for all cases", async () => {
+  const root = await mkdtemp(join(tmpdir(), "speak-human-reviewed-corpus-"));
+  try {
+    const observations = JSON.parse(await readFile(new URL("../evals/independent-observations.json", import.meta.url), "utf8"));
+    await preparePilot(join(root, "run"), {
+      materials: new URL("../evals/independent-materials.json", import.meta.url),
+    });
+    const manifest = JSON.parse(await readFile(join(root, "run", "study.json"), "utf8"));
+    assert.equal(manifest.materialsDigest, observations.materialsDigest);
+    const { arms } = score(cases, observations);
+    assert.deepEqual(Object.values(arms).map(arm => arm.casesSeen), [20, 20, 20]);
+    assert.deepEqual(Object.values(arms).map(arm => arm.retained), [48, 48, 49]);
+    assert.equal(arms.C.goldFacts, 49);
+    assert.equal(arms.C.hallucinations, 0);
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
