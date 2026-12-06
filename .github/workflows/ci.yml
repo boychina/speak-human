@@ -30,3 +30,6 @@ jobs:
           cmp .example-output/requirements/report.html examples/requirements/report.html
           cmp .example-output/requirements/report.md examples/requirements/report.md
           cmp .example-output/requirements/evidence.md examples/requirements/evidence.md
+      - name: Verify DOCX source-location prototype
+        if: matrix.node == 22
+        run: python3 spikes/docx/verify.py
