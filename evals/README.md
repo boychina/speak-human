@@ -71,6 +71,16 @@ The runner reports task time and accuracy for human observations. It reports ret
 
 Compare C with A for 50% lower median task time and with B for higher understanding accuracy. Aim for at least 95% critical-fact retention, zero invented critical facts and at least 95% visual semantic accuracy. Results below these targets should be described with the measured sample size and uncertainty. The initial sample, fixtures and scoring checks do not establish a human outcome.
 
+## 离线浏览器回归
+
+```sh
+npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+npx --no-install playwright install chromium webkit
+node evals/browser-check.mjs
+```
+
+检查 20 份 v2 回归报告及一份 v1 CLI 报告。浏览器以离线模式在 320px 和 1280px 下校验引用唯一性、附录默认折叠、点击后定位、直接打开带锚点的链接和页面溢出。GitHub Actions 的浏览器作业会安装两个引擎及系统依赖。本机已安装 Chrome 时，可用 `node evals/browser-check.mjs chrome` 跳过浏览器下载。浏览器工具只用于验证。[Playwright 浏览器安装说明](https://playwright.dev/docs/browsers)
+
 ## 首轮独立材料评阅
 
 用 `node evals/benchmark.mjs score evals/pilot-observations.json` 复算。该档案对应材料提交 `5903b2e`。评阅者按匿名选项比较五类文档的五个样本和参考答案。可直接回答当前条目的引用证据计入保留。原文与其他选项的格式及内容差异仍可能暴露分组。普通摘要与 Reader 材料在同一开发会话制作，因此这是试测。
