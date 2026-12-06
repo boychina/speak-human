@@ -33,6 +33,8 @@ Before scoring, the grader replaces every `correctAnswers: null` with the IDs of
 
 The results include counts, time and accuracy per arm and case coverage. The manifest and results distinguish the material fingerprint from the presentation fingerprint of the rendered reading files. The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
 
+With at least two matched cases, `study.caseSensitivity` reports both differences again after dropping each matched case in turn. Use the recalculations to see whether the direction or size of an estimated effect depends on an individual case. Read them alongside the participant counts and coverage. An empty list means fewer than two cases were matched.
+
 ## Observation format
 
 Human run:

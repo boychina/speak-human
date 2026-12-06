@@ -64,6 +64,21 @@ export function prepareGrading(cases, study, responses) {
   return { studyId: study.studyId, replies };
 }
 
+function compareMatchedCases(perCase) {
+  const comparison = Object.fromEntries(conditions.map(condition => {
+    const arm = perCase.map(row => row[condition]);
+    return [condition, {
+      medianCaseSeconds: median(arm.map(row => row.seconds)),
+      meanCaseAccuracy: arm.length ? arm.reduce((sum, row) => sum + row.accuracy, 0) / arm.length : null,
+    }];
+  }));
+  return {
+    comparison,
+    taskTimeReductionVsOriginal: perCase.length ? 1 - comparison.C.medianCaseSeconds / comparison.A.medianCaseSeconds : null,
+    accuracyDifferenceVsSummary: perCase.length ? comparison.C.meanCaseAccuracy - comparison.B.meanCaseAccuracy : null,
+  };
+}
+
 export function scoreStudy(cases, study, responses, grading) {
   const replies = validatedReplies(cases, study, responses);
   if (grading?.studyId !== study.studyId || !Array.isArray(grading.replies)) throw Error("Provide grading for this study");
@@ -85,30 +100,32 @@ export function scoreStudy(cases, study, responses, grading) {
       observations.filter(row => row.caseId === id && row.condition === condition).length])),
   }));
   const sharedCases = coverage.filter(row => conditions.every(condition => row[condition] > 0));
-  const comparison = Object.fromEntries(conditions.map(condition => {
-    const perCase = sharedCases.map(({ caseId }) => {
+  const perCase = sharedCases.map(({ caseId }) => {
+    const questions = cases.find(fixture => fixture.id === caseId).gold.length;
+    const metrics = Object.fromEntries(conditions.map(condition => {
       const rows = observations.filter(row => row.caseId === caseId && row.condition === condition);
-      const questions = cases.find(fixture => fixture.id === caseId).gold.length;
-      return {
+      return [condition, {
         seconds: median(rows.map(row => row.seconds)),
         accuracy: rows.reduce((sum, row) => sum + row.correctAnswers.length, 0) / (rows.length * questions),
-      };
-    });
-    return [condition, {
-      medianCaseSeconds: median(perCase.map(row => row.seconds)),
-      meanCaseAccuracy: perCase.length ? perCase.reduce((sum, row) => sum + row.accuracy, 0) / perCase.length : null,
-    }];
-  }));
+      }];
+    }));
+    return { caseId, ...metrics };
+  });
+  const caseSensitivity = perCase.length > 1 ? perCase.map(({ caseId }) => {
+    const remaining = perCase.filter(row => row.caseId !== caseId);
+    const { taskTimeReductionVsOriginal, accuracyDifferenceVsSummary } = compareMatchedCases(remaining);
+    return { omittedCaseId: caseId, taskTimeReductionVsOriginal, accuracyDifferenceVsSummary };
+  }) : [];
   const readers = new Set(observations.map(row => row.participant));
   return {
     ...score(cases, { mode: "human", observations }),
     study: {
       studyId: study.studyId, readers: readers.size, duplicateCopies: responses.length - replies.length,
-      matchedCases: sharedCases.length, coverage, comparison,
+      matchedCases: perCase.length, coverage,
       materialsDigest: study.materialsDigest,
       presentationDigest: study.presentationDigest,
-      taskTimeReductionVsOriginal: sharedCases.length ? 1 - comparison.C.medianCaseSeconds / comparison.A.medianCaseSeconds : null,
-      accuracyDifferenceVsSummary: sharedCases.length ? comparison.C.meanCaseAccuracy - comparison.B.meanCaseAccuracy : null,
+      ...compareMatchedCases(perCase),
+      caseSensitivity,
     },
   };
 }
