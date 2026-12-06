@@ -96,7 +96,12 @@ function validate(model, sourceText) {
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 
-function escapeMd(s){return String(s).replace(/\r?\n/g," ").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])).replace(/[\\`*_{}\[\]()#+.!|~$]/g,"\\$&")}
+function escapeMd(text) {
+  return String(text).replace(/\r\n?|\n/g, " ").trim()
+    .replace(/[&<>]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[char]))
+    .replace(/[\\`*_{}\[\]()#+.!|~$]/g, "\\$&")
+    .replace(/^-/u, "\\-");
+}
 
 function labels(language){return language==="en"?{brand:"Speak Human!",quick:"30 seconds",understand:"3 minutes",deep:"Details on demand",key:"Key points",actions:"What to do",details:"Details and constraints",risks:"Risks",questions:"What the source does not explain",evidence:"Source evidence",inferred:"Inference",source:"Source",reader:"Reader",review:"Needs review",audit:"Agent review notes",scope:"Source coverage is partial",diagram:"Diagram",line:"lines",generated:"Source fidelity matters; the original remains authoritative.",goal:"Goal"}:{brand:"说人话！ · Speak Human",quick:"30 秒速览",understand:"3 分钟看懂",deep:"按需深入",key:"关键结论",actions:"要做什么",details:"细节与约束",risks:"风险",questions:"原文未说清楚的事",evidence:"原文依据",inferred:"推断",source:"原文",reader:"读者",review:"待复核",audit:"Agent 自检记录",scope:"原文仅部分可读",diagram:"图解",line:"行",generated:"如有冲突，以原文为准。",goal:"阅读目标"}}
 

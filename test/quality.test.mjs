@@ -270,6 +270,23 @@ test("v2 short reports keep all authored content and link directly to the eviden
   assert.match(renderMarkdown(m), /## 速览/);
 });
 
+test("Markdown preserves authored text and evidence after source-like indentation and markers", () => {
+  const m = JSON.parse(readFileSync(new URL("../examples/requirements/model.json", import.meta.url), "utf8"));
+  const requirements = readFileSync(new URL("../examples/requirements/before.md", import.meta.url), "utf8");
+  m.mode = "detailed";
+  m.modeReason = "- - -";
+  const [goal, decision] = m.overview.text.split("，");
+  m.overview.text = `    ${goal}，\r${decision}`;
+  const decisionText = m.decisions[0].text;
+  m.decisions[0].text = ` ${decisionText} `;
+  assert.deepEqual(validate(m, requirements), []);
+
+  const markdown = renderMarkdown(m);
+  assert.ok(markdown.includes("\n\\- - -\n"));
+  assert.ok(markdown.includes(`\n${goal}， ${decision} [1](evidence.md#src-purpose)`));
+  assert.ok(markdown.includes(`**${decisionText}**`));
+});
+
 test("bars keep readable values, per-item evidence and finite proportional marks", () => {
   const m = makeV2();
   const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
