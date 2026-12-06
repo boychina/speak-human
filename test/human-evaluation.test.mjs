@@ -95,7 +95,29 @@ test("study import rejects fabricated assignments, mixing study IDs, and repeat 
   assert.throws(() => prepareGrading(cases, study, [{ ...first, group: "group-99" }]), /not assigned/);
   assert.throws(() => prepareGrading(cases, study, [{ ...first, caseId: "weekly-progress" }]), /not assigned/);
   assert.throws(() => prepareGrading(cases, study, [...responses, { ...first, group: "group-2" }]), /one group per reader|repeat/);
-  assert.throws(() => prepareGrading(cases, study, [first, first]), /repeat/i);
+  assert.throws(() => prepareGrading(cases, study, [first, { ...first, seconds: first.seconds + 1 }]), /conflicting replies/i);
   assert.throws(() => prepareGrading(cases.slice(1), study, responses), /different reference corpus/);
   assert.throws(() => prepareGrading(cases, study, [{ ...first, answers: { threshold: "" } }]), /one answer per question/);
+});
+
+test("saving the same completed reply twice never changes the reader comparison", async () => {
+  const { prepareGrading, scoreStudy } = await import("../evals/human.mjs");
+  const first = responses[0];
+  const copy = { ...first, answers: { content: first.answers.content, approval: "", threshold: first.answers.threshold } };
+  const downloaded = [...responses, copy, { ...responses[2] }];
+  const singleCopies = prepareGrading(cases, study, responses);
+  assert.deepEqual(prepareGrading(cases, study, downloaded), singleCopies);
+  for (const reply of singleCopies.replies) reply.correctAnswers = ["threshold"];
+
+  const baseline = scoreStudy(cases, study, responses, singleCopies);
+  const result = scoreStudy(cases, study, downloaded, singleCopies);
+  assert.equal(baseline.study.duplicateCopies, 0);
+  assert.equal(result.study.duplicateCopies, 2);
+  assert.deepEqual(result.arms, baseline.arms);
+  assert.deepEqual(result.study.coverage, baseline.study.coverage);
+  assert.equal(result.study.taskTimeReductionVsOriginal, 0.5);
+  assert.equal(result.study.accuracyDifferenceVsSummary, 0);
+
+  const changed = { ...copy, answers: { ...copy.answers, content: "different answer" } };
+  assert.throws(() => scoreStudy(cases, study, [...downloaded, changed], singleCopies), /conflicting replies/i);
 });

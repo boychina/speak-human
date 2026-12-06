@@ -29,7 +29,7 @@ node evals/human.mjs collect /path/to/pilot/study.json /path/to/replies /path/to
 node evals/human.mjs score /path/to/pilot/study.json /path/to/replies /path/to/graded.json
 ```
 
-Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator and cannot be marked correct. The scorer rejects responses from other studies, repeat exposure, changed responses and missing grades. Keep participant responses and grades outside Git.
+Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator. Collection and scoring count identical re-exports once and report `duplicateCopies`. Replies with different answers or elapsed times for the same reader and case require the organiser to resolve the conflict. The scorer checks study IDs and matches each distinct reply to its grade. Keep participant responses and grades outside Git.
 
 The results include counts, time and accuracy per arm and case coverage. The manifest and results distinguish the material fingerprint from the presentation fingerprint of the rendered reading files. The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
 
