@@ -355,3 +355,45 @@ test("bars keep readable values, per-item evidence and finite proportional marks
   chart.items[1].value = 0;
   assert.deepEqual(widths(renderHtml(m, template)), [0, 0]);
 });
+
+test("crossing arrows with the same label centre retain readable, traceable conditions", () => {
+  const m = makeV2();
+  m.diagrams = [{
+    id: "migration-paths", type: "relationship", title: "迁移登记分流", priority: "P1", status: "fact",
+    refs: ["personal", "service"],
+    nodes: [
+      { id: "person", label: "个人账号", row: 0, col: 0, refs: ["personal"] },
+      { id: "service", label: "服务账号", row: 0, col: 1, refs: ["service"] },
+      { id: "manual", label: "人工登记", row: 1, col: 0, refs: ["service"] },
+      { id: "automatic", label: "自动迁移", row: 1, col: 1, refs: ["personal"] },
+    ],
+    edges: [
+      { from: "person", to: "automatic", label: "用户无需额外操作", refs: ["personal"] },
+      { from: "service", to: "manual", label: "由服务负责人办理", refs: ["service"] },
+    ],
+  }];
+  assert.deepEqual(validate(m, source), []);
+  const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
+  const html = renderHtml(m, template);
+  const svg = html.match(/<svg[^]*?<\/svg>/u)[0];
+  assert.doesNotMatch(svg, /用户无需额外操作|由服务负责人办理/u);
+  const markers = [...svg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/gu)];
+  assert.equal(markers.length, 2);
+  assert.ok(Math.hypot(markers[0][1] - markers[1][1], markers[0][2] - markers[1][2]) > 18);
+  assert.match(html, /<ol class="edge-labels"><li>用户无需额外操作 [^]*?#src-personal[^]*?<\/li><li>由服务负责人办理 [^]*?#src-service/u);
+  assert.match(renderMarkdown(m), /用户无需额外操作[^]*由服务负责人办理/u);
+
+  const [, , manual, automatic] = m.diagrams[0].nodes;
+  manual.col = 1;
+  automatic.col = 2;
+  assert.deepEqual(validate(m, source), []);
+  const wide = renderHtml(m, template);
+  const wideMarkers = [...wide.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/gu)].map(match => match.slice(1).map(Number));
+  const boxes = [...wide.matchAll(/<rect x="([^"]+)" y="([^"]+)" width="208" height="54"/gu)].map(match => match.slice(1).map(Number));
+  assert.equal(wideMarkers.length, 2);
+  for (const [x, y] of wideMarkers) {
+    for (const [left, top] of boxes) {
+      assert.ok(Math.hypot(Math.max(left - x, 0, x - left - 208), Math.max(top - y, 0, y - top - 54)) >= 10);
+    }
+  }
+});

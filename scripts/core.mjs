@@ -118,14 +118,77 @@ function escapeMd(text) {
 
 function labels(language){return language==="en"?{brand:"Speak Human!",quick:"30 seconds",understand:"3 minutes",deep:"Details on demand",key:"Key points",actions:"What to do",details:"Details and constraints",risks:"Risks",questions:"What the source does not explain",evidence:"Source evidence",inferred:"Inference",source:"Source",reader:"Reader",review:"Needs review",audit:"Agent review notes",scope:"Source coverage is partial",diagram:"Diagram",line:"lines",generated:"Source fidelity matters; the original remains authoritative.",goal:"Goal"}:{brand:"说人话！ · Speak Human",quick:"30 秒速览",understand:"3 分钟看懂",deep:"按需深入",key:"关键结论",actions:"要做什么",details:"细节与约束",risks:"风险",questions:"原文未说清楚的事",evidence:"原文依据",inferred:"推断",source:"原文",reader:"读者",review:"待复核",audit:"Agent 自检记录",scope:"原文仅部分可读",diagram:"图解",line:"行",generated:"如有冲突，以原文为准。",goal:"阅读目标"}}
 
+function edgeMarkerCandidates({ x1, y1, x2, y2 }, nodeCenters) {
+  return [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(fraction => ({
+    x: x1 + (x2 - x1) * fraction,
+    y: y1 + (y2 - y1) * fraction,
+  })).filter(point => nodeCenters.every(node => {
+    const dx = Math.max(0, Math.abs(point.x - node.x) - 104);
+    const dy = Math.max(0, Math.abs(point.y - node.y) - 27);
+    return Math.hypot(dx, dy) >= 10;
+  }));
+}
+
 function svgDiagram(d,index){
   const h=escapeHtml;
   const minCol=Math.min(...d.nodes.map(n=>n.col)),minRow=Math.min(...d.nodes.map(n=>n.row)),cols=Math.max(...d.nodes.map(n=>n.col))-minCol+1,rows=Math.max(...d.nodes.map(n=>n.row))-minRow+1,w=cols*230+20,hh=rows*105+20;
   const marker=`arrow-${index}`, pos=n=>({x:125+(n.col-minCol)*230,y:62+(n.row-minRow)*105});
   const lookup=new Map(d.nodes.map(n=>[n.id,n]));
-  const edges=d.edges.map(e=>{const a=pos(lookup.get(e.from)),b=pos(lookup.get(e.to)),dx=b.x-a.x,dy=b.y-a.y,scale=Math.min(dx===0?Infinity:104/Math.abs(dx),dy===0?Infinity:27/Math.abs(dy)),x1=a.x+dx*scale,y1=a.y+dy*scale,x2=b.x-dx*scale,y2=b.y-dy*scale;return `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="currentColor" opacity=".65" stroke-width="1.5" fill="none" marker-end="url(#${marker})"/>${e.label?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" font-size="12" fill="currentColor" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${h(e.label)}</text>`:""}`}).join("");
+  const labelGroups = new Map();
+  const segments = d.edges.map(edge => {
+    const a = pos(lookup.get(edge.from));
+    const b = pos(lookup.get(edge.to));
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const scale = Math.min(dx === 0 ? Infinity : 104 / Math.abs(dx), dy === 0 ? Infinity : 27 / Math.abs(dy));
+    const segment = { edge, x1: a.x + dx * scale, y1: a.y + dy * scale, x2: b.x - dx * scale, y2: b.y - dy * scale };
+    if (edge.label) {
+      // Grid centres are integers. Equal sums identify an identical midpoint.
+      const key = `${a.x + b.x}:${a.y + b.y}`;
+      if (!labelGroups.has(key)) labelGroups.set(key, []);
+      labelGroups.get(key).push(segment);
+    }
+    return segment;
+  });
+  const numberedEdges = [];
+  const markers = new Map();
+  const nodeCenters = d.nodes.map(pos);
+  for (const group of labelGroups.values()) {
+    // Edges with the same midpoint cannot share an endpoint. With five nodes there are at most two.
+    if (group.length < 2) continue;
+    const [first, second] = group;
+    const firstCandidates = edgeMarkerCandidates(first, nodeCenters);
+    const secondCandidates = edgeMarkerCandidates(second, nodeCenters);
+    let bestDistance = 0;
+    let pair;
+    for (const a of firstCandidates) {
+      for (const b of secondCandidates) {
+        const distance = Math.hypot(a.x - b.x, a.y - b.y);
+        if (distance > bestDistance) {
+          bestDistance = distance;
+          pair = [[first, a], [second, b]];
+        }
+      }
+    }
+    for (const [segment, spot] of pair ?? []) {
+      numberedEdges.push(segment.edge);
+      markers.set(segment, { ...spot, number: numberedEdges.length });
+    }
+  }
+  const edges = segments.map(segment => {
+    const { edge, x1, y1, x2, y2 } = segment;
+    const path = `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="currentColor" opacity=".65" stroke-width="1.5" fill="none" marker-end="url(#${marker})"/>`;
+    const callout = markers.get(segment);
+    if (callout) {
+      const { x, y, number } = callout;
+      return `${path}<circle cx="${x}" cy="${y}" r="9" fill="var(--bg)" stroke="currentColor"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" fill="currentColor">${number}</text>`;
+    }
+    const label = edge.label ? `<text x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" font-size="12" fill="currentColor" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${h(edge.label)}</text>` : "";
+    return path + label;
+  }).join("");
   const nodes=d.nodes.map(n=>{const p=pos(n),chars=Array.from(n.label),chunks=[];while(chars.length)chunks.push(chars.splice(0,12).join(""));return `<rect x="${p.x-104}" y="${p.y-27}" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/>${chunks.map((s,i)=>`<text x="${p.x}" y="${p.y+5+(i-(chunks.length-1)/2)*17}" font-size="15" fill="currentColor" text-anchor="middle">${h(s)}</text>`).join("")}`}).join("");
-  return `<svg viewBox="0 0 ${w} ${hh}" style="--diagram-width:${w}px" role="img" aria-label="${h(d.title)}"><title>${h(d.title)}</title><defs><marker id="${marker}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker></defs>${edges}${nodes}</svg>`;
+  const svg = `<svg viewBox="0 0 ${w} ${hh}" style="--diagram-width:${w}px" role="img" aria-label="${h(d.title)}"><title>${h(d.title)}</title><defs><marker id="${marker}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker></defs>${edges}${nodes}</svg>`;
+  return { svg, numberedEdges };
 }
 
 function renderBars(diagram, refs) {
@@ -177,17 +240,21 @@ function renderHtml(m,template){
  const list=(title,items)=>items.length?`<section><h3>${h(title)}</h3>${claimItems(items)}</section>`:"";
  const decisionSep = m.version === 2 && m.language === "en" ? ": " : "：";
  const decisions=(title,items)=>items.length?`<section><h3>${h(title)}</h3><ul class="decisions">${items.map(d=>`<li>${tag(d)}<strong>${h(d.text)}</strong> ${refs(cite(d))}<br><span class="decision-meta">${h(l.proposal)}${decisionSep}${h(d.proposal)} · ${h(l.owner)}${decisionSep}${h(d.owner)}</span></li>`).join("")}</ul></section>`:"";
- const diagram=(d,i)=>{let body,desc="";
+ const diagram=(d,i)=>{let body,desc="",legend="";
    if(d.type==="comparison") {
      const { columns, rows } = diagramTable(d);
      body=`<div class="table-wrap"><table><thead><tr>${columns.map(c=>`<th scope="col">${h(c)}</th>`).join("")}<th scope="col">${h(l.sourceRef)}</th></tr></thead><tbody>${rows.map(r=>`<tr>${r.cells.map(c=>`<td>${h(c)}</td>`).join("")}<td>${refs(r.refs)}</td></tr>`).join("")}</tbody></table></div>`;
    } else if(d.type==="bars")body=renderBars(d,refs);
    else {
-     body = svgDiagram(d, i);
+     const { svg, numberedEdges } = svgDiagram(d, i);
+     body = svg;
+     if (numberedEdges.length) {
+       legend = `<ol class="edge-labels">${numberedEdges.map(edge => `<li>${h(edge.label)} ${refs(edge.refs)}</li>`).join("")}</ol>`;
+     }
      desc = `<ul>${diagramRelations(d).map(e=>`<li>${h(e.from)} → ${h(e.to)}${e.label?`（${h(e.label)}）`:""} ${refs(e.refs)}</li>`).join("")}${d.nodes.map(n=>`<li>${h(n.label)} ${refs(n.refs)}</li>`).join("")}</ul>`;
    }
    const captionId = `diagram-caption-${i}`;
-   if (desc) body = `<div class="diagram-scroll" tabindex="0" role="region" aria-labelledby="${captionId}">${body}</div>`;
+   if (desc) body = `<div class="diagram-scroll" tabindex="0" role="region" aria-labelledby="${captionId}">${body}</div>${legend}`;
    return `<figure><figcaption id="${captionId}">${tag(d)}${h(d.title)} ${refs(cite(d))}</figcaption>${body}${desc?`<details class="diagram-text"><summary>${h(l.fallback)}</summary>${desc}</details>`:""}</figure>`;
  };
  const { blocking, other, hasMain, compact } = reportLayout(m);
