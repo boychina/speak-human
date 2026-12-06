@@ -3,7 +3,7 @@ import { brevityErrors, readingBudget } from "./reading-budget.mjs";
 import { evidenceRefs, statusLabel, validateReaderV2, visibleWarning } from "./reader-model.mjs";
 import { diagramRelations, diagramTable } from "./diagram-content.mjs";
 
-const evidenceNavigation = `(() => {
+const reportScript = `(() => {
   function reveal(hash) {
     if (!hash.startsWith("#src-")) return;
     const target = document.getElementById(hash.slice(1));
@@ -28,8 +28,20 @@ const evidenceNavigation = `(() => {
 
   window.addEventListener("hashchange", followHash);
   followHash();
+
+  let closedBeforePrint;
+  window.addEventListener("beforeprint", () => {
+    if (closedBeforePrint) return;
+    closedBeforePrint = document.querySelectorAll("main details:not([open])");
+    for (const section of closedBeforePrint) section.open = true;
+  });
+  window.addEventListener("afterprint", () => {
+    if (!closedBeforePrint) return;
+    for (const section of closedBeforePrint) section.open = false;
+    closedBeforePrint = undefined;
+  });
 })();`;
-const evidenceNavigationHash = createHash("sha256").update(evidenceNavigation).digest("base64");
+const reportScriptHash = createHash("sha256").update(reportScript).digest("base64");
 
 function normalize(s){return s.replace(/\r\n?/g,"\n").replace(/\s+/gu," ").trim()}
 
@@ -186,9 +198,9 @@ function renderHtml(m,template){
  const fillTemplate = body => {
    const vars = {
      LANG: m.language, TITLE: h(m.title), BODY: body,
-     EVIDENCE_SCRIPT: evidenceNavigation, EVIDENCE_SCRIPT_HASH: evidenceNavigationHash,
+     REPORT_SCRIPT: reportScript, REPORT_SCRIPT_HASH: reportScriptHash,
    };
-   return template.replace(/\{\{(LANG|TITLE|BODY|EVIDENCE_SCRIPT|EVIDENCE_SCRIPT_HASH)\}\}/g, (_, key) => vars[key]);
+   return template.replace(/\{\{(LANG|TITLE|BODY|REPORT_SCRIPT|REPORT_SCRIPT_HASH)\}\}/g, (_, key) => vars[key]);
  };
  if (compact) return fillTemplate(`<header>${heading}</header>
 <div class="level">${overview}${m.keyPoints.length ? claimItems(m.keyPoints) : ""}</div>

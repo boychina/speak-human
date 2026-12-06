@@ -54,6 +54,24 @@ async function verifyReport(page, url, description) {
   await waitForEvidence(page, direct);
 }
 
+async function verifyPrint(page, url) {
+  await page.goto(url);
+  await page.locator("main .lede .ref").first().click();
+  await page.evaluate(() => {
+    const openSections = () => document.querySelectorAll("main details[open]").length;
+    window.printState = { before: openSections(), total: document.querySelectorAll("main details").length };
+    window.addEventListener("beforeprint", () => { window.printState.during = openSections(); }, { once: true });
+  });
+  await page.pdf({ format: "A4" });
+  const state = await page.evaluate(() => ({
+    ...window.printState, after: document.querySelectorAll("main details[open]").length,
+  }));
+  assert.equal(state.before, 1, "one evidence section should be open before printing");
+  assert.ok(state.total > state.before, "the print sample must include collapsed disclosures");
+  assert.equal(state.during, state.total, "printing must show all disclosures");
+  assert.equal(state.after, state.before, "printing must restore the reader's disclosure state");
+}
+
 async function checkBrowser(name, reports) {
   const browser = await engines[name]();
   try {
@@ -77,6 +95,10 @@ async function checkBrowser(name, reports) {
           } catch (error) {
             throw Error(description + ": browser verification failed", { cause: error });
           }
+        }
+        if (width === 1280 && name !== "webkit") {
+          await verifyPrint(page, reports[0].url);
+          console.log(`${name}: A4 printing expanded disclosures and restored the open section`);
         }
         assert.deepEqual(requests, [], `${name} ${width}px made a network request`);
         assert.deepEqual(pageErrors, [], `${name} ${width}px had a page error`);

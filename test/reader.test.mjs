@@ -17,7 +17,7 @@ test("fake quote, bad range, missing reference, duplicate ID and malformed model
 test("partial sources require a warning",()=>{assert.ok(invalid(m=>m.source.coverage="partial").length);const m=model();m.source.coverage="partial";m.source.note="Missing page";m.audit={status:"needs-review",notes:["Missing context"]};assert.deepEqual(validate(m,source),[]);assert.match(renderHtml(m,template),/Missing page/);assert.match(renderMarkdown(m),/Missing context/)});
 test("invalid endpoints and duplicate positions rejected",()=>{assert.ok(invalid(m=>m.diagrams[0].edges[0].to="missing").length);assert.ok(invalid(m=>Object.assign(m.diagrams[0].nodes[1],{row:0,col:1})).length)});
 test("diagrams optional, informational documents need no actions",()=>{const m=model();m.diagrams=[];m.actions=[];assert.deepEqual(validate(m,source),[]);assert.doesNotMatch(renderHtml(m,template),/<svg/);assert.doesNotMatch(renderMarkdown(m),/### 要做什么/)});
-test("HTML escapes model content and authorizes only the local evidence script", () => {
+test("HTML escapes model content and authorizes only the local report script", () => {
   const m = model();
   m.title = "<script>alert(1)</script> [x](https://example.com)";
   const html = renderHtml(m, template);
@@ -69,6 +69,31 @@ test("evidence navigation opens collapsed quotes on click and direct links", () 
   location.hash = "#src-missing";
   listeners.get("hashchange")();
   assert.equal(disclosure.open, false);
+});
+
+test("printing reveals all disclosures and restores the reader's previous open sections", () => {
+  const html = renderHtml(model(), template);
+  const script = html.match(/<script>([^]*?)<\/script>/u)[1];
+  const sections = [{ open: true }, { open: false }, { open: false }];
+  const listeners = new Map();
+  runInNewContext(script, {
+    document: {
+      addEventListener() {},
+      querySelectorAll(selector) {
+        assert.equal(selector, "main details:not([open])");
+        return sections.filter(section => !section.open);
+      },
+    },
+    window: { addEventListener: (type, handler) => listeners.set(type, handler) },
+    location: { hash: "" },
+  });
+
+  listeners.get("beforeprint")();
+  listeners.get("beforeprint")();
+  assert.deepEqual(sections.map(section => section.open), [true, true, true]);
+  listeners.get("afterprint")();
+  listeners.get("afterprint")();
+  assert.deepEqual(sections.map(section => section.open), [true, false, false]);
 });
 
 test("bar and comparison render with source data and reject invalid values",()=>{const m=model(),refs=["scope"];m.diagrams=[{type:"bars",title:"示意数据",refs,unit:"个",items:[{label:"A",value:2,refs},{label:"B",value:3,refs}]},{type:"comparison",title:"示意对比",refs,columns:["对象","数量"],rows:[{cells:["A","2"],refs}]}];assert.deepEqual(validate(m,source),[]);assert.match(renderHtml(m,template),/<table>/);assert.match(renderMarkdown(m),/\| A \| 2 \|/);m.diagrams[0].items[0].value=-1;assert.ok(validate(m,source).length)});

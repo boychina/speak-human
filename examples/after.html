@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; script-src 'sha256-ZHgi9iLDykpLQUOnQm4R+pIe/FSZRBEZIUoQAxhRnH4='">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; script-src 'sha256-10sj14uK7R5EgY024laT0d84D+BH7OX6qb0F/F1j9sg='">
 <title>测试环境账号迁移 · Speak Human!</title>
 <style>
 :root{color-scheme:light;--bg:#fff;--text:#20252a;--muted:#52616e;--panel:#f5f7f9;--border:#c9d3dc;--accent:#275c83}
@@ -15,7 +15,17 @@ figure{margin:18px 0;padding:14px;border:1px solid var(--border);border-radius:8
 .bar-chart{list-style:none;margin:0;padding:0;font-size:14px}.bar-chart li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;margin:10px 0}.bar-value{text-align:right}.bar-chart svg{grid-column:1/-1;display:block;width:100%;height:9px;color:var(--accent)}
 .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border);vertical-align:top}details{margin:12px 0}summary{cursor:pointer;font-weight:650}blockquote{margin:5px 0 12px;color:var(--muted);white-space:pre-wrap}.evidence li:target{outline:2px solid var(--accent);outline-offset:4px}footer{margin-top:32px}
 @media(max-width:480px){main{padding:24px 16px}figure{padding:8px}.lede{font-size:18px}}
-@media print{@page{margin:14mm}:root{--bg:white;--text:black;--muted:#444;--panel:#f7f7f7;--border:#aaa;--accent:#244d6b;color-scheme:light}main{max-width:none;padding:0}figure,tr,blockquote{break-inside:avoid}.diagram-scroll svg{max-width:100%}a{color:black}details{display:block}details>summary{list-style:none}}
+@media print{
+  @page{margin:14mm}
+  :root{--bg:white;--text:black;--muted:#444;--panel:#f7f7f7;--border:#aaa;--accent:#244d6b;color-scheme:light}
+  main{max-width:none;padding:0}
+  h2,h3,figcaption,summary{break-after:avoid}
+  .diagram-scroll,.bar-chart li,.decisions li,.evidence li,tr{break-inside:avoid}
+  .diagram-scroll,.table-wrap{overflow:visible}
+  .diagram-scroll svg{max-width:100%}
+  a{color:black}
+  details>summary{list-style:none}
+}
 </style></head><body><main><header><p class="brand">说人话！ · Speak Human</p><h1>测试环境账号迁移</h1><p class="meta">原文: before.md</p></header>
 <section class="level"><p class="eyebrow">30 秒速览</p><p class="lede">测试环境认证将切换，个人账号自动迁移，服务账号须人工登记。 <sup class="refs"><a class="ref" aria-label="Source 3" href="#src-window">3</a> <a class="ref" aria-label="Source 5" href="#src-personal">5</a> <a class="ref" aria-label="Source 6" href="#src-service">6</a></sup></p><section><h3>关键结论</h3><ul><li>仅涉及 test- 前缀的 17 个服务，生产不受影响。 <sup class="refs"><a class="ref" aria-label="Source 1" href="#src-scope">1</a> <a class="ref" aria-label="Source 2" href="#src-prod">2</a></sup></li><li>12 月 18 日起未登记的服务账号调用返回 401。 <sup class="refs"><a class="ref" aria-label="Source 8" href="#src-failure">8</a></sup></li></ul></section></section>
 <section class="level"><h2>3 分钟看懂</h2><figure><figcaption id="diagram-caption-0">个人账号自动迁移，服务账号走人工登记 <sup class="refs"><a class="ref" aria-label="Source 5" href="#src-personal">5</a> <a class="ref" aria-label="Source 6" href="#src-service">6</a> <a class="ref" aria-label="Source 8" href="#src-failure">8</a></sup></figcaption><div class="diagram-scroll" tabindex="0" role="region" aria-labelledby="diagram-caption-0"><svg viewBox="0 0 710 335" style="--diagram-width:710px" role="img" aria-label="个人账号自动迁移，服务账号走人工登记"><title>个人账号自动迁移，服务账号走人工登记</title><defs><marker id="arrow-0" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker></defs><path d="M295.8571428571429 89 L184.14285714285714 140" stroke="currentColor" opacity=".65" stroke-width="1.5" fill="none" marker-end="url(#arrow-0)"/><path d="M414.1428571428571 89 L525.8571428571429 140" stroke="currentColor" opacity=".65" stroke-width="1.5" fill="none" marker-end="url(#arrow-0)"/><path d="M125 194 L125 245" stroke="currentColor" opacity=".65" stroke-width="1.5" fill="none" marker-end="url(#arrow-0)"/><path d="M585 194 L585 245" stroke="currentColor" opacity=".65" stroke-width="1.5" fill="none" marker-end="url(#arrow-0)"/><rect x="251" y="35" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/><text x="355" y="67" font-size="15" fill="currentColor" text-anchor="middle">账号迁移</text><rect x="21" y="140" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/><text x="125" y="172" font-size="15" fill="currentColor" text-anchor="middle">个人账号</text><rect x="481" y="140" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/><text x="585" y="172" font-size="15" fill="currentColor" text-anchor="middle">服务账号</text><rect x="21" y="245" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/><text x="125" y="277" font-size="15" fill="currentColor" text-anchor="middle">自动迁移</text><rect x="481" y="245" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/><text x="585" y="277" font-size="15" fill="currentColor" text-anchor="middle">人工登记</text></svg></div><details class="diagram-text"><summary>图解文字与依据</summary><ul><li>账号迁移 → 个人账号 <sup class="refs"><a class="ref" aria-label="Source 5" href="#src-personal">5</a></sup></li><li>账号迁移 → 服务账号 <sup class="refs"><a class="ref" aria-label="Source 6" href="#src-service">6</a></sup></li><li>个人账号 → 自动迁移 <sup class="refs"><a class="ref" aria-label="Source 5" href="#src-personal">5</a></sup></li><li>服务账号 → 人工登记 <sup class="refs"><a class="ref" aria-label="Source 6" href="#src-service">6</a></sup></li><li>账号迁移 <sup class="refs"><a class="ref" aria-label="Source 3" href="#src-window">3</a></sup></li><li>个人账号 <sup class="refs"><a class="ref" aria-label="Source 5" href="#src-personal">5</a></sup></li><li>服务账号 <sup class="refs"><a class="ref" aria-label="Source 6" href="#src-service">6</a></sup></li><li>自动迁移 <sup class="refs"><a class="ref" aria-label="Source 5" href="#src-personal">5</a></sup></li><li>人工登记 <sup class="refs"><a class="ref" aria-label="Source 6" href="#src-service">6</a></sup></li></ul></details></figure><section><h3>要做什么</h3><ul><li>提前装好身份验证器；切换后重新登录并绑定多因素认证（MFA）。 <sup class="refs"><a class="ref" aria-label="Source 7" href="#src-mfa">7</a> <a class="ref" aria-label="Source 4" href="#src-token">4</a></sup></li><li>服务负责人须在 12 月 17 日 18:00 前到权限平台登记（预计 9 个账号）。 <sup class="refs"><a class="ref" aria-label="Source 6" href="#src-service">6</a></sup></li></ul></section><section><h3>风险</h3><ul><li>建议在窗口期避免执行批量任务和定时任务，以免令牌失效导致任务中断。 <sup class="refs"><a class="ref" aria-label="Source 10" href="#src-batch">10</a></sup></li></ul></section><section><h3>原文未说清楚的事</h3><ul><li>服务账号名单和登记成功标准是什么？ — 避免漏登记。 <sup class="refs"><a class="ref" aria-label="Source 6" href="#src-service">6</a></sup></li><li>回滚后需重新登记吗？ — 原文只说明配置状态。 <sup class="refs"><a class="ref" aria-label="Source 9" href="#src-rollback">9</a> <a class="ref" aria-label="Source 6" href="#src-service">6</a></sup></li></ul></section></section>
@@ -44,4 +54,16 @@ figure{margin:18px 0;padding:14px;border:1px solid var(--border);border-radius:8
 
   window.addEventListener("hashchange", followHash);
   followHash();
+
+  let closedBeforePrint;
+  window.addEventListener("beforeprint", () => {
+    if (closedBeforePrint) return;
+    closedBeforePrint = document.querySelectorAll("main details:not([open])");
+    for (const section of closedBeforePrint) section.open = true;
+  });
+  window.addEventListener("afterprint", () => {
+    if (!closedBeforePrint) return;
+    for (const section of closedBeforePrint) section.open = false;
+    closedBeforePrint = undefined;
+  });
 })();</script></body></html>
