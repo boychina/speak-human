@@ -15,6 +15,12 @@ const reportScript = `(() => {
     backToReading.remove();
   }
 
+  function focusEvidence(target) {
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView();
+  }
+
   function reveal(hash) {
     if (!hash.startsWith("#src-")) return;
     const target = document.getElementById(hash.slice(1));
@@ -44,15 +50,16 @@ const reportScript = `(() => {
     if (opaqueBlob) {
       // An opaque sandbox cannot navigate to a fragment of its blob URL.
       event.preventDefault();
-      target.tabIndex = -1;
-      target.focus({ preventScroll: true });
-      target.scrollIntoView();
+      focusEvidence(target);
+    } else if (link.hash === location.hash) {
+      // Reopening the same fragment does not dispatch a hashchange.
+      focusEvidence(target);
     }
   });
 
   function followHash() {
     const target = reveal(location.hash);
-    if (target) requestAnimationFrame(() => target.scrollIntoView());
+    if (target) requestAnimationFrame(() => focusEvidence(target));
     if (location.hash.startsWith("#ref-")) {
       const reference = document.getElementById(location.hash.slice(1));
       if (reference?.matches("a.ref")) requestAnimationFrame(() => restoreReference(reference));

@@ -20,7 +20,7 @@ const engines = {
 async function waitForEvidence(page, hash) {
   await page.waitForFunction(expected => {
     const target = document.querySelector("ol.evidence > li:target");
-    if (location.hash !== expected || !target?.closest("details")?.open) return false;
+    if (location.hash !== expected || !target?.closest("details")?.open || document.activeElement !== target) return false;
     const box = target.getBoundingClientRect();
     return box.bottom > 0 && box.top < innerHeight;
   }, hash);
@@ -132,6 +132,20 @@ async function verifyPrint(page, url) {
   assert.equal(state.after, state.before, "printing must restore the reader's disclosure state");
 }
 
+async function verifyKeyboardNavigation(page, url) {
+  await page.goto(url);
+  const reference = page.locator("main .lede .ref").last();
+  await reference.focus();
+  await page.keyboard.press("Enter");
+  const hash = await reference.getAttribute("href");
+  await waitForEvidence(page, hash);
+  await page.keyboard.press("Tab");
+  assert.ok(await page.locator(hash + " .evidence-return").evaluate(link => link.matches(":focus")));
+  await page.keyboard.press("Enter");
+  const id = await reference.getAttribute("id");
+  await page.waitForFunction(expected => document.activeElement.id === expected, id);
+}
+
 async function fillTask(page, condition) {
   await page.locator("#start").click();
   const frame = page.frameLocator("iframe");
@@ -235,6 +249,7 @@ async function checkBrowser(name, reports, tasks, packet) {
           await verifyTask(page, task);
         }
         await verifyPacket(page, packet);
+        if (width === 1280) await verifyKeyboardNavigation(page, reports[0].url);
         if (width === 1280 && name !== "webkit") {
           await verifyPrint(page, reports[0].url);
           console.log(`${name}: A4 printing expanded disclosures and restored the open section`);

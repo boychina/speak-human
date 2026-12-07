@@ -40,11 +40,13 @@ test("evidence navigation opens collapsed quotes on click and direct links", () 
   const listeners = new Map();
   const disclosure = { open: false };
   let scrolled = false;
+  let focused = false;
   let returnLink;
   const quote = {
     matches: selector => selector === "ol.evidence > li",
     closest: () => disclosure,
     firstElementChild: { after: link => { returnLink = link; } },
+    focus: () => { focused = true; },
     scrollIntoView: () => { scrolled = true; },
   };
   const location = { hash: "#src-purpose" };
@@ -61,13 +63,16 @@ test("evidence navigation opens collapsed quotes on click and direct links", () 
   });
   assert.equal(disclosure.open, true);
   assert.equal(scrolled, true);
+  assert.equal(focused, true);
 
   disclosure.open = false;
   const event = { button: 0, target: { closest: () => ({ id: "ref-1", hash: "#src-purpose" }) } };
   listeners.get("click")({ ...event, metaKey: true });
   assert.equal(disclosure.open, false);
+  focused = false;
   listeners.get("click")(event);
   assert.equal(disclosure.open, true);
+  assert.equal(focused, true);
   assert.equal(returnLink.href, "#ref-1");
 
   disclosure.open = false;

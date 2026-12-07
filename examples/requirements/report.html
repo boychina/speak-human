@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; script-src 'sha256-NY4GyLjkkZeG5egmSvO9OywO8z8TLpXcNE8BNSM6M4Y='">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; script-src 'sha256-6tmOPFFqArCrOCQ6ByaGyK6fhHVm9OhAbeNbV6CIP0U='">
 <title>跨项目权限配置评审 · Speak Human!</title>
 <style>
 :root{color-scheme:light;--bg:#fff;--text:#20252a;--muted:#52616e;--panel:#f5f7f9;--border:#c9d3dc;--accent:#275c83}
@@ -54,6 +54,12 @@ figure{margin:18px 0;padding:14px;border:1px solid var(--border);border-radius:8
     backToReading.remove();
   }
 
+  function focusEvidence(target) {
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView();
+  }
+
   function reveal(hash) {
     if (!hash.startsWith("#src-")) return;
     const target = document.getElementById(hash.slice(1));
@@ -83,15 +89,16 @@ figure{margin:18px 0;padding:14px;border:1px solid var(--border);border-radius:8
     if (opaqueBlob) {
       // An opaque sandbox cannot navigate to a fragment of its blob URL.
       event.preventDefault();
-      target.tabIndex = -1;
-      target.focus({ preventScroll: true });
-      target.scrollIntoView();
+      focusEvidence(target);
+    } else if (link.hash === location.hash) {
+      // Reopening the same fragment does not dispatch a hashchange.
+      focusEvidence(target);
     }
   });
 
   function followHash() {
     const target = reveal(location.hash);
-    if (target) requestAnimationFrame(() => target.scrollIntoView());
+    if (target) requestAnimationFrame(() => focusEvidence(target));
     if (location.hash.startsWith("#ref-")) {
       const reference = document.getElementById(location.hash.slice(1));
       if (reference?.matches("a.ref")) requestAnimationFrame(() => restoreReference(reference));
