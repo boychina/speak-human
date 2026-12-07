@@ -35,6 +35,16 @@ The results include counts, time and accuracy per arm and case coverage. The man
 
 New packets embed each assigned material inside its timed task. The answer file links to that task through the study ID, group and case. Under the `read-then-answer` timing protocol, `initialReadingSeconds` runs from material display to opening the questions, and `seconds` runs from material display to finishing the task. The reading material remains available during the second interval. `study.initialReadingByArm` reports the reply count and median before questions opened. The comparison still uses full task time. Keep earlier timing batches separate.
 
+### Short packets
+
+```sh
+node evals/pilot.mjs /path/to/new-short-pilot --materials evals/independent-materials.json --short
+```
+
+Each participant gets one group folder containing three or four tasks in the same language. The 20-case corpus is divided into six sets. Each set has three group folders with the same cases and questions. The groups rotate both the case order and which case uses each material version. All 20 cases still appear once in each arm across the 18 folders.
+
+Use `study.json` → `blocks` to find the three groups for each set and their language. Assign each participant one group and distribute readers evenly among the three groups in each set. Full corpus matching needs a reply to every task across all 18 groups. One complete return per group meets that coverage threshold. The number of readers and the uncertainty of the estimates still matter for interpreting the study. The same collection and scoring commands apply. The short and standard distributions have separate study IDs and packet fingerprints.
+
 The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
 
 With at least two matched cases, `study.caseSensitivity` reports both differences again after dropping each matched case in turn. Use the recalculations to see whether the direction or size of an estimated effect depends on an individual case. Read them alongside the participant counts and coverage. An empty list means fewer than two cases were matched.

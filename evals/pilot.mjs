@@ -10,6 +10,7 @@ import { regressionCases } from "./regression.mjs";
 import { readerGuide, renderReadingTask, taskTiming } from "./reading-task.mjs";
 
 const conditions = ["A", "B", "C"];
+const maxShortTasks = 4;
 
 // The synthetic source corpus uses plain text, headings and pipe-delimited tables.
 function authoredSourceText(source) {
@@ -48,7 +49,33 @@ async function pilotMaterial(path) {
   return { cases, summaries, origin: "provided" };
 }
 
-export async function preparePilot(directory, { materials } = {}) {
+function counterbalancedGroups(indices, startConditions, rotate) {
+  return conditions.map((_, variant) => indices.map((_, order) => {
+    const position = (rotate(variant) + order) % indices.length;
+    const condition = conditions[(startConditions[position] + variant) % conditions.length];
+    return { index: indices[position], condition };
+  }));
+}
+
+function shortBlocks(cases) {
+  const byLanguage = new Map();
+  cases.forEach(({ fixture }, index) => {
+    if (!byLanguage.has(fixture.language)) byLanguage.set(fixture.language, []);
+    byLanguage.get(fixture.language).push(index);
+  });
+  return [...byLanguage].flatMap(([language, indices]) => {
+    const count = Math.ceil(indices.length / maxShortTasks);
+    const blocks = Array.from({ length: count }, () => ({ language, indices: [] }));
+    // Give the longest sources different blocks within a language.
+    indices.sort((a, b) => cases[b].source.length - cases[a].source.length);
+    indices.forEach((index, position) => blocks[position % count].indices.push(index));
+    return blocks;
+  });
+}
+
+const groupName = index => "group-" + (index + 1);
+
+export async function preparePilot(directory, { materials, short = false } = {}) {
   const [{ cases, summaries, origin }, template, taskTemplate] = await Promise.all([
     pilotMaterial(materials),
     readFile(new URL("../templates/report.html", import.meta.url), "utf8"),
@@ -65,9 +92,6 @@ export async function preparePilot(directory, { materials } = {}) {
   const packetContent = createHash("sha256");
   for (const { fixture, model } of cases) digest.update(JSON.stringify([fixture.id, summaries[fixture.id], model]));
 
-  await mkdir(directory);
-  const groups = join(directory, "reader-packets");
-  await mkdir(groups);
   const assignments = [];
   const studyId = randomUUID();
   const variantCounts = new Map();
@@ -78,24 +102,39 @@ export async function preparePilot(directory, { materials } = {}) {
     variantCounts.set(fixture.type, index + 1);
     return (firstConditions.get(fixture.type) + index) % conditions.length;
   });
+  const indices = cases.map((_, index) => index);
+  const fullGroups = counterbalancedGroups(indices, startConditions,
+    variant => Math.floor(cases.length * variant / conditions.length));
+  const blocks = short ? shortBlocks(cases) : [];
+  const trialGroups = short ? blocks.flatMap(block =>
+    counterbalancedGroups(block.indices, block.indices.map((_, position) => position), variant => variant)) : fullGroups;
+  const documents = cases.map(({ fixture, model, source }) => ({
+    A: source,
+    B: summaries[fixture.id].trim() + "\n",
+    C: renderHtml(model, template),
+  }));
+  // Preserve the existing presentation digest when only the distribution changes.
+  for (const group of fullGroups) {
+    for (const { index, condition } of group) {
+      presentation.update(JSON.stringify([cases[index].fixture.id, condition, documents[index][condition]]));
+    }
+  }
 
-  for (let groupIndex = 0; groupIndex < conditions.length; groupIndex++) {
-    const group = "group-" + (groupIndex + 1);
+  await mkdir(directory);
+  const groups = join(directory, "reader-packets");
+  await mkdir(groups);
+  for (const [groupIndex, trials] of trialGroups.entries()) {
+    const group = groupName(groupIndex);
     const path = join(groups, group);
     await mkdir(path);
-    const rotation = Math.floor(cases.length * groupIndex / conditions.length);
-    for (let order = 0; order < cases.length; order++) {
-      const index = (rotation + order) % cases.length;
-      const { fixture, model, source } = cases[index];
-      const condition = conditions[(startConditions[index] + groupIndex) % conditions.length];
+    for (const [order, { index, condition }] of trials.entries()) {
+      const { fixture } = cases[index];
       const trial = `${String(order + 1).padStart(2, "0")}-${fixture.id}`;
       const packet = join(path, trial);
       const questions = fixture.gold.map(({ id, question }) => ({ id, question }));
       await mkdir(packet);
-      const content = condition === "A" ? source :
-        condition === "B" ? summaries[fixture.id].trim() + "\n" : renderHtml(model, template);
+      const content = documents[index][condition];
       const document = condition === "C" ? "read.html" : "read.md";
-      presentation.update(JSON.stringify([fixture.id, condition, content]));
       const task = renderReadingTask(taskTemplate, fixture, { group, studyId, text: content, isReport: condition === "C" });
       const questionFile = JSON.stringify({
         caseId: fixture.id, task: fixture.task, language: fixture.language, document, questions,
@@ -124,6 +163,9 @@ export async function preparePilot(directory, { materials } = {}) {
     presentationDigest,
     packetDigest: packetContent.update(presentationDigest).digest("hex"),
     timing: taskTiming,
+    ...(short ? { blocks: blocks.map(({ language }, index) => ({
+      language, groups: conditions.map((_, variant) => groupName(index * conditions.length + variant)),
+    })) } : {}),
     assignments,
   };
   await writeFile(join(directory, "study.json"), JSON.stringify(study, null, 2) + "\n", { flag: "wx" });
@@ -137,15 +179,15 @@ export async function preparePilot(directory, { materials } = {}) {
     };
   });
   await writeFile(join(directory, "artifact-lengths.json"), JSON.stringify(lengths, null, 2) + "\n", { flag: "wx" });
-  return { directory, cases: cases.length, groups: conditions.length, packets: assignments.length };
+  return { directory, cases: cases.length, groups: trialGroups.length, packets: assignments.length };
 }
 
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { materials: { type: "string" } },
+    options: { materials: { type: "string" }, short: { type: "boolean" } },
   });
-  if (positionals.length !== 1) throw Error("Usage: node evals/pilot.mjs new-output-dir [--materials materials.json]");
+  if (positionals.length !== 1) throw Error("Usage: node evals/pilot.mjs new-output-dir [--materials materials.json] [--short]");
   console.log(JSON.stringify(await preparePilot(positionals[0], values)));
 }
 

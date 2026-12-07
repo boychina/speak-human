@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { checkModels, loadCorpus, prepare, score, sourceFor } from "../evals/benchmark.mjs";
+import { prepareGrading, scoreStudy } from "../evals/human.mjs";
 import { preparePilot } from "../evals/pilot.mjs";
 import { regressionCases } from "../evals/regression.mjs";
 import { renderEvidence, renderHtml, renderMarkdown, validate } from "../scripts/core.mjs";
@@ -168,6 +169,57 @@ test("pilot packets rotate each source across A/B/C and keep assignments private
         if (trial.condition === "C") assert.match(report, /<!doctype html>/i);
       }
     }
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
+
+test("short pilot reduces each reader's workload and keeps every case in the three-way comparison", async () => {
+  const root = await mkdtemp(join(tmpdir(), "speak-human-short-pilot-"));
+  try {
+    const directory = join(root, "short");
+    const result = await preparePilot(directory, { short: true });
+    assert.deepEqual(result, { directory, cases: 20, groups: 18, packets: 60 });
+    const study = JSON.parse(await readFile(join(directory, "study.json"), "utf8"));
+    const byCase = new Map(cases.map(fixture => [fixture.id, fixture]));
+    assert.equal(study.blocks.length, 6);
+    assert.equal(new Set(study.blocks.flatMap(block => block.groups)).size, result.groups);
+    for (const block of study.blocks) {
+      assert.equal(block.groups.length, 3);
+      const variants = block.groups.map(group => study.assignments.filter(row => row.group === group));
+      assert.ok(variants.every(rows => rows.length >= 3 && rows.length <= 4));
+      const caseIds = variants[0].map(row => row.caseId).sort();
+      for (const rows of variants) {
+        assert.deepEqual(rows.map(row => row.caseId).sort(), caseIds);
+        assert.equal(new Set(rows.map(row => row.condition)).size, 3);
+        assert.ok(rows.every(row => byCase.get(row.caseId).language === block.language));
+      }
+      for (const caseId of caseIds) {
+        assert.equal(new Set(variants.flat().filter(row => row.caseId === caseId).map(row => row.order)).size, 3);
+      }
+    }
+    for (const { id } of cases) {
+      assert.deepEqual(study.assignments.filter(row => row.caseId === id).map(row => row.condition).sort(), ["A", "B", "C"]);
+    }
+    const full = join(root, "full");
+    await preparePilot(full);
+    const fullStudy = JSON.parse(await readFile(join(full, "study.json"), "utf8"));
+    assert.equal(study.corpusDigest, fullStudy.corpusDigest);
+    assert.equal(study.materialsDigest, fullStudy.materialsDigest);
+    assert.equal(study.presentationDigest, fullStudy.presentationDigest);
+    assert.notEqual(study.packetDigest, fullStudy.packetDigest);
+
+    const responses = study.assignments.map(({ caseId, group }) => ({
+      studyId: study.studyId, caseId, group, participant: "test-" + group,
+      seconds: 90, initialReadingSeconds: 45,
+      answers: Object.fromEntries(byCase.get(caseId).gold.map(item => [item.id, ""])),
+    }));
+    const grading = prepareGrading(cases, study, responses);
+    for (const reply of grading.replies) reply.correctAnswers = [];
+    const scored = scoreStudy(cases, study, responses, grading);
+    assert.equal(scored.study.readers, 18);
+    assert.equal(scored.study.matchedCases, 20);
+    assert.ok(scored.study.coverage.every(row => row.A === 1 && row.B === 1 && row.C === 1));
   } finally {
     await rm(root, { force: true, recursive: true });
   }
