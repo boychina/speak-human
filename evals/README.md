@@ -69,6 +69,17 @@ node evals/wjx/study.mjs identify /path/to/new-wjx-study/study.json '第 10 题�
 
 `--format text` 生成全文导入文件。图片版生成每份问卷的导入文本及对应两张 PNG。每份问卷的第 10 题保留选填，在题干末尾加匿名问卷编号。发布时保存编号和问卷链接的对应关系。回收时按题干和选项文本导出，保留第 10 题列名，亦可用核对过的编号命名导出文件。组织者用该批次的 `study.json` 还原版本，保留材料指纹与发放说明。旧导出缺少编号时需通过原始发放记录确认版本。此短问卷用于探索性反馈。
 
+直接分析按选项文本导出的 Excel 答卷时，用 Node.js 20.12 或更高版本安装问卷星工具的读取依赖。
+
+```sh
+npm ci --prefix evals/wjx --ignore-scripts
+node evals/wjx/results.mjs --study /path/to/wjx-study/study.json /path/to/exports/*.xlsx
+```
+
+工具读取每份工作簿的第一个工作表，按第 10 题列名中的编号归组。同一组的重叠导出按原始序号核对，处于同一序号但答案或时长不同的记录会报错。缺少编号的导出各自汇总。省略 `--study` 时，每份文件单独汇总，不分配材料版本。
+
+输出包括前七题的正确率、平均得分、难度和中断分布、总提交时长中位数，以及连续完成且未填简答的用时中位数。输出为 JSON 汇总，不含 IP、地理位置或简答原文。
+
 ## Observation format
 
 Human run:

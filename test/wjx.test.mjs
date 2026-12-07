@@ -65,3 +65,41 @@ test("versioned Wenjuanxing imports carry an opaque batch code through the exist
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("survey exports are grouped by the workbook header and overlapping copies count once", async () => {
+  const { summarizeExports } = await import("../evals/wjx/results.mjs");
+  const code = "SH-112233445566";
+  const study = { studyId: "synthetic", format: "text", forms: [{ code, condition: "A" }] };
+  const titles = blocks(await read("备用-仅题目")).map(block => block.split("\n")[0].replace(/^\d+\. /u, ""));
+  const headers = (marker, timing, suffix = "") => ["序号", timing, "IP地址", ...titles.map((title, i) =>
+    `${i + 1}、${title.replace("[填空题]", i === 9 && marker ? `（问卷编号 ${marker}）` : "")}${suffix}`)];
+  const replies = [
+    [1, "90秒", "ignored-metadata", "仅内部项目，且不开放匿名访问", "撤回后立即生效", "不能，账号模型仍待产品拍板",
+      "安全负责人", "共3套", "新增存储容量获批", "有人提出，会议尚未确认", "比较容易", "没有，基本连续完成", ""],
+    [2, "120.50", "ignored-metadata", ...Array(7).fill("不确定"), "一般", "有，中途离开或暂停过", "ignored free text"],
+  ];
+  const result = summarizeExports([
+    [headers(code, "所用时间"), replies[0]],
+    [headers(code, "时长（秒）", "[RADIO]"), ...replies],
+    [headers("", "所用时间"), replies[0]],
+  ], study);
+  assert.equal(result.duplicateCopies, 1);
+  assert.equal(result.forms[0].responses, 2);
+  assert.equal(result.forms[0].meanScoreOutOf7, 3.5);
+  assert.deepEqual(result.forms[0].submissionSeconds, { responses: 2, median: 105.25 });
+  assert.deepEqual(result.forms[0].uninterruptedWithoutCommentSeconds, { responses: 1, median: 90 });
+  assert.equal(result.forms[0].commentsProvided, 1);
+  assert.equal(result.forms[0].questions[4].correct, 1);
+  assert.equal(result.unassigned[0].responses, 1);
+  assert.doesNotMatch(JSON.stringify(result), /ignored/u);
+
+  const changed = [...replies[0]];
+  changed[3] = "不确定";
+  assert.throws(() => summarizeExports([
+    [headers(code, "所用时间"), replies[0]], [headers(code, "所用时间"), changed],
+  ], study), /conflicting copies/u);
+  assert.throws(() => summarizeExports([[headers("SH-FFEEDDCCBBAA", "所用时间"), replies[0]]], study), /does not belong/u);
+  const ordinal = [...replies[0]];
+  ordinal[3] = 2;
+  assert.throws(() => summarizeExports([[headers(code, "所用时间"), ordinal]], study), /question 1.*option text/u);
+});
