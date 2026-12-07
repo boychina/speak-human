@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { extname } from "node:path";
+import { basename, extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { median } from "../benchmark.mjs";
@@ -88,12 +88,30 @@ function summarize(rows) {
   };
 }
 
-export function summarizeExports(workbooks, study) {
+function supersededSnapshots(workbooks, filenames) {
+  const snapshots = workbooks.map(([headers, ...rows], index) => {
+    const id = basename(filenames[index] ?? "").match(/^(\d+)_按文本_/u)?.[1];
+    if (!id || headers?.some(header => formCode.test(String(header)))) return null;
+    const counts = new Map();
+    for (const row of rows) {
+      const key = JSON.stringify(row);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return { id, headers: JSON.stringify(headers), counts, size: rows.length };
+  });
+  return snapshots.flatMap((snapshot, index) => snapshot && snapshots.some(other =>
+    other && other.id === snapshot.id && other.headers === snapshot.headers && other.size > snapshot.size &&
+    [...snapshot.counts].every(([row, count]) => (other.counts.get(row) ?? 0) >= count)) ? [index + 1] : []);
+}
+
+export function summarizeExports(workbooks, study, { filenames = [] } = {}) {
   if (study && !Array.isArray(study.forms)) throw Error("Provide the study.json generated for this Wenjuanxing batch");
   const groups = new Map(study?.forms.map(form => [form.code, new Map()]));
   const unassigned = [];
+  const supersededExports = supersededSnapshots(workbooks, filenames);
   let duplicateCopies = 0;
   for (const [exportIndex, workbook] of workbooks.entries()) {
+    if (supersededExports.includes(exportIndex + 1)) continue;
     try {
       const [headers, ...rows] = workbook;
       const columns = exportColumns(headers ?? []);
@@ -122,7 +140,7 @@ export function summarizeExports(workbooks, study) {
   return {
     studyId: study?.studyId ?? null, format: study?.format ?? null, duplicateCopies,
     forms: (study?.forms ?? []).map(({ code, condition }) => ({ code, condition, ...summarize([...groups.get(code).values()]) })),
-    unassigned,
+    unassigned, supersededExports,
   };
 }
 
@@ -150,7 +168,7 @@ async function main() {
       throw Error(`Export ${index + 1}: could not read the first worksheet as XLSX`);
     }
   }
-  console.log(JSON.stringify(summarizeExports(workbooks, study), null, 2));
+  console.log(JSON.stringify(summarizeExports(workbooks, study, { filenames: positionals }), null, 2));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

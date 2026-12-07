@@ -102,4 +102,13 @@ test("survey exports are grouped by the workbook header and overlapping copies c
   const ordinal = [...replies[0]];
   ordinal[3] = 2;
   assert.throws(() => summarizeExports([[headers(code, "所用时间"), ordinal]], study), /question 1.*option text/u);
+
+  const earlier = [headers("", "所用时间"), replies[0]];
+  const later = [headers("", "所用时间"), ...replies];
+  const filenames = ["123_按文本_问卷_1.xlsx", "123_按文本_问卷_2.xlsx", "456_按文本_问卷_1.xlsx"];
+  const snapshots = summarizeExports([earlier, later, earlier], undefined, { filenames });
+  assert.deepEqual(snapshots.supersededExports, [1]);
+  assert.deepEqual(snapshots.unassigned.map(item => [item.export, item.responses]), [[2, 2], [3, 1]]);
+  const different = summarizeExports([earlier, [later[0], changed, replies[1]]], undefined, { filenames });
+  assert.equal(different.unassigned.length, 2);
 });

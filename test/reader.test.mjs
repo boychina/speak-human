@@ -123,3 +123,14 @@ test("every Markdown evidence link resolves to an anchor in the shareable append
   assert.ok(targets.length > m.anchors.length);
   for (const [, id] of targets) assert.equal(appendix.split(`id="${id}"`).length - 1, 1, id);
 });
+
+test("Markdown appendix diagram headings cannot take a source fragment", () => {
+  const m = model();
+  m.language = "en";
+  m.anchors[0].id = "collision-1";
+  m.diagrams[0].title = "Src Collision";
+  m.diagrams[0].refs = ["collision-1"];
+  const appendix = renderEvidence(m);
+  assert.match(appendix, /^### Diagram · Src Collision \[1\]\(#src-collision-1\)$/mu);
+  assert.match(appendix, /<a id="src-collision-1"><\/a>/u);
+});

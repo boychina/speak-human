@@ -54,6 +54,8 @@ test("v2 requirements example keeps six blockers in main and six others in evide
     if (d.priority === "other") assert.ok(appendix.includes(`- ${d.text} — **原文建议（未定）**：`), d.id);
   }
   assert.match(report, /原文有冲突.*#src-row-account-model.*#src-account-draft/);
+  assert.match(report, /本期授权仅限内部项目，生产项目和匿名访问均不在范围内/);
+  assert.match(report, /账号模型仍待拍板，正文已写明每人只使用一个账号/);
   assert.match(report, /撤回授权立即生效/);
   assert.ok(report.indexOf("### 待拍板") < report.indexOf("### 谁负责授权"));
   assert.ok(html.indexOf("<h3>待拍板</h3>") < html.indexOf("<figure>"));
@@ -153,7 +155,7 @@ test("pilot packets rotate each source across A/B/C and keep assignments private
     const lengths = JSON.parse(await readFile(join(directory, "artifact-lengths.json"), "utf8"));
     assert.equal(lengths.length, cases.length);
     const example = lengths.find(({ caseId }) => caseId === "account-clarification");
-    assert.equal(example.C, 167);
+    assert.equal(example.C, 199);
     assert.ok(lengths.find(({ caseId }) => caseId === "buried-exception").A > 8000);
     for (const { id } of cases) {
       const trials = assignments.filter(({ caseId }) => caseId === id);

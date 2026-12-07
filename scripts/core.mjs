@@ -394,7 +394,8 @@ function renderEvidence(m){
  const cite = evidenceRefs(m);
  const e=escapeMd,l=readerLabels(m),ns=new Map(m.anchors.map((a,i)=>[a.id,i+1])),refs=r=>r.map(id=>`[${ns.get(id)}](#src-${id})`).join("·"),other=(m.decisions??[]).filter(d=>d.priority==="other");
  const diagrams = m.diagrams.map(d => {
-   const heading = `### ${markdownStatus(m, d)}${e(d.title)} ${refs(cite(d))}\n\n`;
+   // Keep generated Markdown heading slugs outside the source fragment namespace.
+   const heading = `### ${l.diagram} · ${markdownStatus(m, d)}${e(d.title)} ${refs(cite(d))}\n\n`;
    const table = markdownDiagramTable(d, l, refs);
    if (table) return heading + table;
    const relations = diagramRelations(d).map(edge =>

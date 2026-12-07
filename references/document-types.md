@@ -22,3 +22,5 @@ Classify the document’s main purpose separately from the reader’s current qu
 Read the agenda, body, tables and appendices before ranking decisions. Inventory all explicit pending rows, with their priority, proposed answer, owner and evidence. Use `decisions` for the whole inventory. Keep remaining rows in the appendix when the source and reader task classify them as nonblocking. If more than six are truly blocking, use justified detailed mode or split by reader task. Use explicit unknown values in the source language for missing owners or proposals. Review inferred gaps after explicit decisions.
 
 When the body presents a rule as settled but a pending decision row disputes it, show one conflicting decision with both excerpts. Treat automatic and manual scope, rollout stages and acceptance exceptions separately where each changes the decision. Preserve the source's exact obligation, timing, conditions and exclusions.
+
+Write the included scope and any critical exclusions in the same standalone point. For a disputed rule, state what the body says and why it still needs a decision in the same entry.

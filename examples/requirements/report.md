@@ -8,14 +8,14 @@
 
 ### 关键结论
 
-- 本期不开放生产项目和匿名访问。 [3](evidence.md#src-scope)
+- 本期授权仅限内部项目，生产项目和匿名访问均不在范围内。 [3](evidence.md#src-scope)
 - 验收要求是撤回授权立即生效。 [4](evidence.md#src-revoke)
 
 ## 核心解读
 
 ### 待拍板
 
-- **待确认 · 原文有冲突**: **账号模型** — **原文建议（未定）**：沿用一人一账号 · **拍板人**：产品 [6](evidence.md#src-row-account-model)·[5](evidence.md#src-account-draft)
+- **待确认 · 原文有冲突**: **账号模型仍待拍板，正文已写明每人只使用一个账号。** — **原文建议（未定）**：沿用一人一账号 · **拍板人**：产品 [6](evidence.md#src-row-account-model)·[5](evidence.md#src-account-draft)
 - **自动续期** — **原文建议（未定）**：首期关闭 · **拍板人**：产品 [7](evidence.md#src-row-renewal)
 - **批量导入** — **原文建议（未定）**：仅 CSV · **拍板人**：技术负责人 [8](evidence.md#src-row-bulk-import)
 - **审批超时** — **原文建议（未定）**：退回申请人 · **拍板人**：运营 [9](evidence.md#src-row-approval-timeout)

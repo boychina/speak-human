@@ -37,7 +37,7 @@
       "status": "fact",
       "topic": "out-of-scope",
       "kind": "stated",
-      "text": "本期不开放生产项目和匿名访问。",
+      "text": "本期授权仅限内部项目，生产项目和匿名访问均不在范围内。",
       "refs": [
         "scope"
       ]
@@ -120,7 +120,7 @@
   "decisions": [
     {
       "id": "account-model",
-      "text": "账号模型",
+      "text": "账号模型仍待拍板，正文已写明每人只使用一个账号。",
       "proposal": "沿用一人一账号",
       "owner": "产品",
       "priority": "blocking",
