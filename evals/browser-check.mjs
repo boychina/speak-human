@@ -54,7 +54,7 @@ async function verifyReadingText(page, model, description) {
   assert.deepEqual(clipped, [], description + ": long node text must fit its diagram box");
 }
 
-async function verifyReport(page, { url, model }, description) {
+async function verifyReport(page, { url, model }, description, touch) {
   await page.goto(url);
   await verifyReadingText(page, model, description);
   const initial = await page.locator("main").evaluate(main => ({
@@ -86,7 +86,16 @@ async function verifyReport(page, { url, model }, description) {
 
   const link = page.locator("main .lede .ref").first();
   const hash = await link.getAttribute("href");
-  await link.click();
+  if (touch) {
+    const small = await page.locator("main a.ref:visible").evaluateAll(links => links.flatMap(element => {
+      const { width, height } = element.getBoundingClientRect();
+      return width < 24 || height < 24 ? [{ href: element.hash, width, height }] : [];
+    }));
+    assert.deepEqual(small, [], description + ": reference touch targets must be at least 24 CSS pixels per side");
+    await link.tap();
+  } else {
+    await link.click();
+  }
   await waitForEvidence(page, hash);
 
   await page.goto("about:blank");
@@ -189,7 +198,8 @@ async function checkBrowser(name, reports, tasks, packet) {
   const browser = await engines[name]();
   try {
     for (const width of [320, 1280]) {
-      const context = await browser.newContext({ viewport: { width, height: 850 } });
+      const touch = width === 320;
+      const context = await browser.newContext({ viewport: { width, height: 850 }, hasTouch: touch, isMobile: touch });
       try {
         // WebKit's offline emulation also rejects local file navigation on Linux.
         await context.route(/^https?:/u, route => route.abort("internetdisconnected"));
@@ -204,7 +214,7 @@ async function checkBrowser(name, reports, tasks, packet) {
         for (const report of reports) {
           const description = `${name} ${width}px ${report.id}`;
           try {
-            await verifyReport(page, report, description);
+            await verifyReport(page, report, description, touch);
           } catch (error) {
             throw Error(description + ": browser verification failed", { cause: error });
           }
