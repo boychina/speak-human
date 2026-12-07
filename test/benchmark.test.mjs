@@ -319,6 +319,8 @@ test("archived independent study reproduces the material scores for all cases", 
     assert.deepEqual(Object.values(arms).map(arm => arm.retained), [48, 48, 49]);
     assert.equal(arms.C.goldFacts, 49);
     assert.equal(arms.C.hallucinations, 0);
+    assert.equal(arms.C.visualsCorrect, 14);
+    assert.equal(arms.C.visualsTotal, 14);
   } finally {
     await rm(root, { force: true, recursive: true });
   }

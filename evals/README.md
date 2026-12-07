@@ -155,6 +155,36 @@ node evals/pilot.mjs /path/to/new-pilot-dir --materials evals/independent-materi
 node evals/benchmark.mjs score evals/independent-observations.json
 ```
 
+要复核评分对应的历史呈现，从仓库目录运行以下命令。历史清单只保存材料指纹，脚本按清单顺序读取 60 份阅读文件，复算呈现指纹并与评阅档案核对。
+
+```sh
+review=$(mktemp -d)
+git archive e6693b2 | LC_ALL=C tar -x -C "$review"
+(cd "$review" && node evals/pilot.mjs reviewed --materials evals/independent-materials.json)
+node --input-type=module - "$review/reviewed" <<'NODE'
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const read = path => readFileSync(path, 'utf8');
+const directory = process.argv[2];
+const study = JSON.parse(read(join(directory, 'study.json')));
+const review = JSON.parse(read('evals/independent-observations.json'));
+const presentation = createHash('sha256');
+for (const { group, order, caseId, condition } of study.assignments) {
+  const task = `${String(order).padStart(2, '0')}-${caseId}`;
+  const document = condition === 'C' ? 'read.html' : 'read.md';
+  const content = read(join(directory, 'reader-packets', group, task, document));
+  presentation.update(JSON.stringify([caseId, condition, content]));
+}
+assert.equal(study.assignments.length, 60);
+assert.equal(study.materialsDigest, review.materialsDigest);
+assert.equal(presentation.digest('hex'), review.presentationDigest);
+console.log('Archived reading materials match the review');
+NODE
+```
+
 | 材料指标 | A 原文 | B 普通摘要 | C Reader |
 | --- | ---: | ---: | ---: |
 | 预设关键事实保留 | 48/49 | 48/49 | 49/49 |
