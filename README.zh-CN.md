@@ -16,3 +16,5 @@
 ## V0.2 开发预览
 
 新版 [Reader Model](references/model-v2.md) 支持事实与建议状态、冲突证据和带修复提示的校验，兼容 v1 模型。查看 [需求澄清示例](examples/requirements/report.md) 和 [20 份合成文档及评测命令](evals/README.md)。
+
+个人试用时，给 Agent 一份你正在读的文档和一个要解决的问题，例如「用说人话解释这份需求，告诉我哪些决定会挡住开发，生成可查原文的 HTML」。在项目会话里可以直接让 Agent 使用仓库根目录的 `SKILL.md`。读完后，把最想改的一处和你原本期待看到的说法告诉 Agent，就可以用同一份材料重跑对比。
