@@ -1,5 +1,6 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { chromium } from "playwright";
 import { loadCorpus } from "../benchmark.mjs";
 
@@ -48,7 +49,7 @@ async function textCards(variant) {
     line.startsWith("开发前待拍板事项") ? `<h2>${escape(line)}</h2>` : `<p>${escape(line)}</p>`).join(""));
 }
 
-async function main(output) {
+export async function prepareCards(output) {
   if (!output) throw Error("Usage: node evals/wjx/cards.mjs new-output-directory");
   const bodies = [originalCards(await loadCorpus()), ...await Promise.all(variants.slice(1).map(textCards))];
   await mkdir(output);
@@ -68,4 +69,6 @@ async function main(output) {
   }
 }
 
-main(process.argv[2]).catch(error => { console.error(error.message); process.exitCode = 1; });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  prepareCards(process.argv[2]).catch(error => { console.error(error.message); process.exitCode = 1; });
+}

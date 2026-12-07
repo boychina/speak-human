@@ -60,6 +60,15 @@ With at least two matched cases, `study.caseSensitivity` reports both difference
 
 问卷使用权限评审和恢复演练两份合成材料。每位参与者只看一个版本，三版使用相同的九道单选题和一道选填题。可导入完整纯文本，或导入 `00-图片版导入.txt` 后为每份问卷插入对应两张图。使用已安装 Playwright 的环境和本地 Chrome 运行 `node evals/wjx/cards.mjs <新目录>` 可重建六张 PNG。前七题计分，总提交耗时用于探索性比较。[导入、发放及答案](wjx/组织者说明.txt)
 
+后续发放可生成带编号的版本包。一个批次统一使用同一种格式。
+
+```sh
+node evals/wjx/study.mjs prepare /path/to/new-wjx-study --format image
+node evals/wjx/study.mjs identify /path/to/new-wjx-study/study.json '第 10 题的完整导出列名'
+```
+
+`--format text` 生成全文导入文件。图片版生成每份问卷的导入文本及对应两张 PNG。每份问卷的第 10 题保留选填，在题干末尾加匿名问卷编号。发布时保存编号和问卷链接的对应关系。回收时按题干和选项文本导出，保留第 10 题列名，亦可用核对过的编号命名导出文件。组织者用该批次的 `study.json` 还原版本，保留材料指纹与发放说明。旧导出缺少编号时需通过原始发放记录确认版本。此短问卷用于探索性反馈。
+
 ## Observation format
 
 Human run:

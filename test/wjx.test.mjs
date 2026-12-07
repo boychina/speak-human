@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 const read = filename => readFile(new URL(`../evals/wjx/${filename}.txt`, import.meta.url), "utf8");
@@ -26,5 +28,40 @@ test("Wenjuanxing options stay distinct from question numbers in every import", 
     const second = importBlocks.findIndex(block => block.startsWith("材料二｜"));
     assert.ok(first >= 0 && first < importBlocks.indexOf(shared[0]));
     assert.ok(second > importBlocks.indexOf(shared[3]) && second < importBlocks.indexOf(shared[4]));
+  }
+});
+
+test("versioned Wenjuanxing imports carry an opaque batch code through the existing optional question", async () => {
+  const { prepareStudy, identifyForm } = await import("../evals/wjx/study.mjs");
+  const root = await mkdtemp(join(tmpdir(), "speak-human-wjx-"));
+  try {
+    const folder = join(root, "study");
+    await prepareStudy(folder, { format: "text" });
+    const study = JSON.parse(await readFile(join(folder, "study.json"), "utf8"));
+    const repeat = await prepareStudy(join(root, "repeat"), { format: "text" });
+    assert.notEqual(study.studyId, repeat.studyId);
+    assert.equal(study.materialsDigest, repeat.materialsDigest);
+    assert.equal(new Set(study.forms.map(form => form.code)).size, 3);
+    const variants = ["01-原文版", "02-普通摘要版", "03-Reader版"];
+    for (const [index, form] of study.forms.entries()) {
+      const text = await readFile(join(folder, form.importFile), "utf8");
+      assert.match(form.code, /^SH-[0-9A-F]{12}$/u);
+      assert.equal(form.condition, ["A", "B", "C"][index]);
+      assert.deepEqual(form.cards, []);
+      const marker = `（问卷编号 ${form.code}）`;
+      const original = await read(variants[index]);
+      assert.equal(text.replace(marker, ""), original);
+      const question = blocks(text).find(block => block.startsWith("10. "));
+      assert.ok(question.endsWith(marker + "[填空题]"));
+      const alternateExport = question.replace("10. ", "10、").replace("[填空题]", "[FILLBLANK]");
+      assert.equal(identifyForm(study, alternateExport).condition, form.condition);
+      assert.throws(() => identifyForm(repeat, alternateExport), /does not belong/u);
+      assert.notEqual(form.importDigest, repeat.forms[index].importDigest);
+    }
+    assert.throws(() => identifyForm(study, "10. 哪一点最容易看错或最难找？"), /exactly one/u);
+    assert.throws(() => identifyForm(study, `${study.forms[0].code} ${study.forms[1].code}`), /exactly one/u);
+    assert.throws(() => identifyForm({ assignments: [] }, study.forms[0].code), /Wenjuanxing batch/u);
+  } finally {
+    await rm(root, { recursive: true, force: true });
   }
 });
