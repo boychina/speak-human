@@ -124,6 +124,7 @@ export function scoreStudy(cases, study, responses, grading) {
       matchedCases: perCase.length, coverage,
       materialsDigest: study.materialsDigest,
       presentationDigest: study.presentationDigest,
+      packetDigest: study.packetDigest,
       ...compareMatchedCases(perCase),
       caseSensitivity,
     },

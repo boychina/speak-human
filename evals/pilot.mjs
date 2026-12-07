@@ -62,6 +62,7 @@ export async function preparePilot(directory, { materials } = {}) {
   }
   const digest = createHash("sha256");
   const presentation = createHash("sha256");
+  const packetContent = createHash("sha256");
   for (const { fixture, model } of cases) digest.update(JSON.stringify([fixture.id, summaries[fixture.id], model]));
 
   await mkdir(directory);
@@ -95,27 +96,33 @@ export async function preparePilot(directory, { materials } = {}) {
         condition === "B" ? summaries[fixture.id].trim() + "\n" : renderHtml(model, template);
       const document = condition === "C" ? "read.html" : "read.md";
       presentation.update(JSON.stringify([fixture.id, condition, content]));
+      const task = renderReadingTask(taskTemplate, fixture, { group, studyId, text: content, isReport: condition === "C" });
+      const questionFile = JSON.stringify({
+        caseId: fixture.id, task: fixture.task, language: fixture.language, document, questions,
+      }, null, 2) + "\n";
+      // A fresh study ID separates replies without changing the packet's presentation.
+      packetContent.update(JSON.stringify(["task", group, trial, task.replaceAll(studyId, "{studyId}"), questionFile]));
       await Promise.all([
         writeFile(join(packet, document), content, { flag: "wx" }),
-        writeFile(join(packet, "task.html"), renderReadingTask(taskTemplate, fixture, {
-          group, studyId, text: content, isReport: condition === "C",
-        }), { flag: "wx" }),
-        writeFile(join(packet, "questions.json"), JSON.stringify({
-          caseId: fixture.id, task: fixture.task, language: fixture.language, document, questions,
-        }, null, 2) + "\n", { flag: "wx" }),
+        writeFile(join(packet, "task.html"), task, { flag: "wx" }),
+        writeFile(join(packet, "questions.json"), questionFile, { flag: "wx" }),
       ]);
       assignments.push({ group, order: order + 1, caseId: fixture.id, condition });
     }
-    await writeFile(join(path, "index.html"), readerGuide(assignments.filter(row => row.group === group)), { flag: "wx" });
+    const guide = readerGuide(assignments.filter(row => row.group === group));
+    packetContent.update(JSON.stringify(["guide", group, guide]));
+    await writeFile(join(path, "index.html"), guide, { flag: "wx" });
   }
 
   await writeFile(join(directory, "assignments.json"), JSON.stringify(assignments, null, 2) + "\n", { flag: "wx" });
+  const presentationDigest = presentation.digest("hex");
   const study = {
     studyId,
     corpusDigest: corpusDigest(cases.map(({ fixture }) => fixture)),
     materials: origin,
     materialsDigest: digest.digest("hex"),
-    presentationDigest: presentation.digest("hex"),
+    presentationDigest,
+    packetDigest: packetContent.update(presentationDigest).digest("hex"),
     assignments,
   };
   await writeFile(join(directory, "study.json"), JSON.stringify(study, null, 2) + "\n", { flag: "wx" });

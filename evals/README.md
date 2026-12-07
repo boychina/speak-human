@@ -31,7 +31,9 @@ node evals/human.mjs score /path/to/pilot/study.json /path/to/replies /path/to/g
 
 Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator. Collection and scoring count identical re-exports once and report `duplicateCopies`. Replies with different answers or elapsed times for the same reader and case require the organiser to resolve the conflict. The scorer checks study IDs and matches each distinct reply to its grade. Keep participant responses and grades outside Git.
 
-The results include counts, time and accuracy per arm and case coverage. The manifest and results distinguish the material fingerprint from the presentation fingerprint of the rendered reading files. The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
+The results include counts, time and accuracy per arm and case coverage. The manifest and results record `materialsDigest` for the authored summaries and models, `presentationDigest` for the rendered reading files, and `packetDigest` for the reading files, timed task pages, questions and group guides. Each new study gets its own ID, and identical packets share the same `packetDigest`. Earlier manifests still score with the fingerprints they contain.
+
+The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
 
 With at least two matched cases, `study.caseSensitivity` reports both differences again after dropping each matched case in turn. Use the recalculations to see whether the direction or size of an estimated effect depends on an individual case. Read them alongside the participant counts and coverage. An empty list means fewer than two cases were matched.
 

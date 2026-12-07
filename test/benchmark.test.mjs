@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import { checkModels, loadCorpus, prepare, score, sourceFor } from "../evals/benchmark.mjs";
 import { preparePilot } from "../evals/pilot.mjs";
 import { regressionCases } from "../evals/regression.mjs";
@@ -167,6 +168,36 @@ test("pilot packets rotate each source across A/B/C and keep assignments private
         if (trial.condition === "C") assert.match(report, /<!doctype html>/i);
       }
     }
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
+
+test("the pilot packet fingerprint detects a timing-page change across otherwise identical studies", async () => {
+  const root = await mkdtemp(join(tmpdir(), "speak-human-packet-digest-"));
+  try {
+    const build = async (name, generate) => {
+      const directory = join(root, name);
+      await generate(directory);
+      return JSON.parse(await readFile(join(directory, "study.json"), "utf8"));
+    };
+    const original = await build("original", preparePilot);
+    const repeat = await build("repeat", preparePilot);
+    assert.notEqual(repeat.studyId, original.studyId);
+    assert.match(original.packetDigest, /^[a-f0-9]{64}$/u);
+    assert.equal(repeat.packetDigest, original.packetDigest);
+
+    const changed = join(root, "changed");
+    await Promise.all(["evals", "scripts", "templates", "examples"].map(name =>
+      cp(new URL(`../${name}/`, import.meta.url), join(changed, name), { recursive: true })));
+    const task = join(changed, "evals/task.html");
+    const before = await readFile(task, "utf8");
+    await writeFile(task, before.replace("started = performance.now();", "started = performance.now() - 250;"));
+    const { preparePilot: changedPilot } = await import(pathToFileURL(join(changed, "evals/pilot.mjs")));
+    const changedRun = await build("changed-run", changedPilot);
+    assert.equal(changedRun.materialsDigest, original.materialsDigest);
+    assert.equal(changedRun.presentationDigest, original.presentationDigest);
+    assert.notEqual(changedRun.packetDigest, original.packetDigest);
   } finally {
     await rm(root, { force: true, recursive: true });
   }
