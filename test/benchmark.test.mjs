@@ -50,7 +50,7 @@ test("v2 requirements example keeps six blockers in main and six others in evide
   for (const d of model.decisions) {
     const renderedText = `**${d.text}**`;
     assert.equal(report.includes(renderedText), d.priority === "blocking", d.id);
-    if (d.priority === "other") assert.match(appendix, new RegExp(d.text + "：", "u"));
+    if (d.priority === "other") assert.ok(appendix.includes(`- ${d.text} — **原文建议（未定）**：`), d.id);
   }
   assert.match(report, /原文有冲突.*#src-row-account-model.*#src-account-draft/);
   assert.match(report, /撤回授权立即生效/);

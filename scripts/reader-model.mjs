@@ -144,9 +144,12 @@ const statusLabels = {
 };
 
 export function statusLabel(model, item) {
-  if (item.status === "pending" && ["blocking", "other"].includes(item.priority)) return undefined;
+  const isDecision = ["blocking", "other"].includes(item.priority);
+  if (item.status === "pending" && isDecision) return undefined;
   const status = model.version === 2 ? item.decisionStatus ?? item.status : item.kind === "inferred" ? "inferred" : undefined;
-  return statusLabels[model.language]?.[status];
+  const labels = statusLabels[model.language];
+  if (labels && isDecision && status === "conflicting") return `${labels.pending} · ${labels.conflicting}`;
+  return labels?.[status];
 }
 
 export function visibleWarning(model) {

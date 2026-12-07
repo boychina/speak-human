@@ -232,14 +232,25 @@ function renderHtml(m,template){
  const cite = evidenceRefs(m);
  const tag = item => {
    const label = statusLabel(m, item);
-   return label ? `<span class="tag">${h(label)}</span> ` : "";
+   if (!label) return "";
+   const emphasis = m.version === 2 && ["plan", "proposal", "conflicting"].includes(item.status);
+   const style = emphasis ? ` tag-${item.status}` : "";
+   return `<span class="tag${style}">${h(label)}</span> `;
  };
  const claim = item => `${tag(item)}${h(item.text)} ${refs(cite(item))}`;
  const modeReason = m.version === 2 && m.mode === "detailed" ? `<p class="meta">${h(m.modeReason)}</p>` : "";
  const claimItems = items => `<ul>${items.map(item => `<li>${claim(item)}</li>`).join("")}</ul>`;
  const list=(title,items)=>items.length?`<section><h3>${h(title)}</h3>${claimItems(items)}</section>`:"";
  const decisionSep = m.version === 2 && m.language === "en" ? ": " : "：";
- const decisions=(title,items)=>items.length?`<section><h3>${h(title)}</h3><ul class="decisions">${items.map(d=>`<li>${tag(d)}<strong>${h(d.text)}</strong> ${refs(cite(d))}<br><span class="decision-meta">${h(l.proposal)}${decisionSep}${h(d.proposal)} · ${h(l.owner)}${decisionSep}${h(d.owner)}</span></li>`).join("")}</ul></section>`:"";
+ const decisionItem = d => {
+   const title = `${tag(d)}<strong>${h(d.text)}</strong> ${refs(cite(d))}`;
+   const metadata = m.version === 2 ?
+     `<div class="decision-fields"><span><b>${h(l.proposal)}</b>${decisionSep}${h(d.proposal)}</span> <span><b>${h(l.owner)}</b>${decisionSep}${h(d.owner)}</span></div>` :
+     `<br><span class="decision-meta">${h(l.proposal)}${decisionSep}${h(d.proposal)} · ${h(l.owner)}${decisionSep}${h(d.owner)}</span>`;
+   return `<li>${title}${metadata}</li>`;
+ };
+ const decisions = (title, items) => items.length ?
+   `<section><h3>${h(title)}</h3><ul class="decisions">${items.map(decisionItem).join("")}</ul></section>` : "";
  const diagram=(d,i)=>{let body,desc="",legend="";
    if(d.type==="comparison") {
      const { columns, rows } = diagramTable(d);
@@ -298,8 +309,10 @@ function markdownDecision(model, labels, item, bold) {
   const lead = bold ? `**${text}**` : text;
   const proposal = escapeMd(item.proposal);
   const owner = escapeMd(item.owner);
-  const metadata = model.version === 2 && model.language === "en" ?
-    ` — ${labels.proposal}: ${proposal} · ${labels.owner}: ${owner}` : `：${proposal}（${owner}；${labels.proposal}）`;
+  const separator = model.language === "en" ? ": " : "：";
+  const metadata = model.version === 2 ?
+    ` — **${labels.proposal}**${separator}${proposal} · **${labels.owner}**${separator}${owner}` :
+    `：${proposal}（${owner}；${labels.proposal}）`;
   return markdownStatus(model, item) + lead + metadata;
 }
 

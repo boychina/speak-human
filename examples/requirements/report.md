@@ -15,12 +15,12 @@
 
 ### 待拍板
 
-- **原文有冲突**: **账号模型**：沿用一人一账号（产品；原文建议（未定）） [6](evidence.md#src-row-account-model)·[5](evidence.md#src-account-draft)
-- **自动续期**：首期关闭（产品；原文建议（未定）） [7](evidence.md#src-row-renewal)
-- **批量导入**：仅 CSV（技术负责人；原文建议（未定）） [8](evidence.md#src-row-bulk-import)
-- **审批超时**：退回申请人（运营；原文建议（未定）） [9](evidence.md#src-row-approval-timeout)
-- **代理审批**：不支持（产品；原文建议（未定）） [10](evidence.md#src-row-delegation)
-- **临时权限期限**：24 小时（安全负责人；原文建议（未定）） [11](evidence.md#src-row-duration)
+- **待确认 · 原文有冲突**: **账号模型** — **原文建议（未定）**：沿用一人一账号 · **拍板人**：产品 [6](evidence.md#src-row-account-model)·[5](evidence.md#src-account-draft)
+- **自动续期** — **原文建议（未定）**：首期关闭 · **拍板人**：产品 [7](evidence.md#src-row-renewal)
+- **批量导入** — **原文建议（未定）**：仅 CSV · **拍板人**：技术负责人 [8](evidence.md#src-row-bulk-import)
+- **审批超时** — **原文建议（未定）**：退回申请人 · **拍板人**：运营 [9](evidence.md#src-row-approval-timeout)
+- **代理审批** — **原文建议（未定）**：不支持 · **拍板人**：产品 [10](evidence.md#src-row-delegation)
+- **临时权限期限** — **原文建议（未定）**：24 小时 · **拍板人**：安全负责人 [11](evidence.md#src-row-duration)
 
 ### 谁负责授权 [2](evidence.md#src-process)
 

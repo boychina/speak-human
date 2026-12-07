@@ -130,9 +130,10 @@ test("v2 output labels proposals, plans and conflicts and links both source posi
   m.mode = "detailed";
   m.modeReason = "用户要求保留具体窗口";
   m.overview.status = "plan";
+  m.keyPoints[0].status = "proposal";
   m.decisions = [{
     id: "account-model", importance: "P0", status: "conflicting",
-    text: "待确认账号模型", priority: "blocking", proposal: "保留现状", owner: "产品", refs: ["personal"],
+    text: "账号模型", priority: "blocking", proposal: "保留现状", owner: "产品", refs: ["personal"],
   }];
   m.conflicts = [{ items: ["account-model"], refs: ["personal", "service"] }];
   m.audit.semantic.checks.decisions = "pass";
@@ -142,9 +143,16 @@ test("v2 output labels proposals, plans and conflicts and links both source posi
   const markdown = renderMarkdown(m);
   for (const output of [html, markdown]) {
     assert.match(output, /用户要求保留具体窗口/);
-    assert.match(output, /计划/);
-    assert.match(output, /原文有冲突[^\n]*待确认账号模型[^\n]*#src-personal[^\n]*#src-service/);
+    assert.match(output, /待确认 · 原文有冲突[^\n]*账号模型[^\n]*#src-personal[^\n]*#src-service/);
   }
+  assert.match(html, /<span class="tag tag-plan">计划<\/span>/);
+  assert.match(html, /<span class="tag tag-proposal">建议<\/span>/);
+  assert.match(html, /<div class="decision-fields"><span><b>原文建议（未定）<\/b>：保留现状<\/span> <span><b>拍板人<\/b>：产品<\/span><\/div>/);
+  assert.match(markdown, /\*\*原文建议（未定）\*\*：保留现状 · \*\*拍板人\*\*：产品/);
+
+  m.language = "en";
+  assert.match(renderHtml(m, template), /Pending · Source conflict/);
+  assert.match(renderMarkdown(m), /\*\*Decision owner\*\*: 产品/);
 });
 
 test("CLI check mode reports structured budget and errors without writing files", async () => {

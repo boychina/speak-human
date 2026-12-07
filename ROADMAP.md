@@ -14,5 +14,5 @@
 ## 当前进度
 
 - 阶段 0 的基线和 CI 已验证。 [阶段 0 草稿 PR](https://github.com/boychina/speak-human/pull/3)
-- V0.2 的工程与离线材料评测已验证，发布验收还缺真实读者的 A/B/C 答卷。三组离线材料已备齐。 [V0.2 草稿 PR](https://github.com/boychina/speak-human/pull/4)
+- V0.2 的工程与离线材料评测已验证。已根据首轮问卷反馈改进计划、建议与待拍板事项的呈现，发布验收仍需有明确材料版本的真实读者对照答卷。 [V0.2 草稿 PR](https://github.com/boychina/speak-human/pull/4)
 - V0.3 已完成 DOCX 和 PDF 的证据定位技术验证。正式适配器开发等待 V0.2 验收。 [V0.3 技术验证草稿 PR](https://github.com/boychina/speak-human/pull/5)
