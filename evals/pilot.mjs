@@ -7,7 +7,7 @@ import { renderHtml, validate } from "../scripts/core.mjs";
 import { countReadingUnits, readingBudget } from "../scripts/reading-budget.mjs";
 import { corpusDigest, loadCorpus, sourceFor } from "./benchmark.mjs";
 import { regressionCases } from "./regression.mjs";
-import { readerGuide, renderReadingTask } from "./reading-task.mjs";
+import { readerGuide, renderReadingTask, taskTiming } from "./reading-task.mjs";
 
 const conditions = ["A", "B", "C"];
 
@@ -123,6 +123,7 @@ export async function preparePilot(directory, { materials } = {}) {
     materialsDigest: digest.digest("hex"),
     presentationDigest,
     packetDigest: packetContent.update(presentationDigest).digest("hex"),
+    timing: taskTiming,
     assignments,
   };
   await writeFile(join(directory, "study.json"), JSON.stringify(study, null, 2) + "\n", { flag: "wx" });

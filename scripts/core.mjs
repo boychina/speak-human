@@ -9,7 +9,7 @@ const reportScript = `(() => {
     const target = document.getElementById(hash.slice(1));
     if (!target?.matches("ol.evidence > li")) return;
     const disclosure = target.closest("details");
-    if (!disclosure || disclosure.open) return;
+    if (!disclosure) return;
     disclosure.open = true;
     return target;
   }
@@ -18,7 +18,15 @@ const reportScript = `(() => {
     if (event.defaultPrevented || event.button !== 0 ||
       event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest?.("a.ref");
-    if (link) reveal(link.hash);
+    if (!link) return;
+    const target = reveal(link.hash);
+    if (target && location.protocol === "blob:" && self.origin === "null") {
+      // An opaque sandbox cannot navigate to a fragment of its blob URL.
+      event.preventDefault();
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView();
+    }
   });
 
   function followHash() {

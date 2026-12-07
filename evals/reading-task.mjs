@@ -1,14 +1,16 @@
+export const taskTiming = "read-then-answer";
+
 const strings = {
   en: {
     title: "Reader study", material: "Reading material", reader: "Participant code",
-    directions: "Use the anonymous code assigned to you. Timing begins when you start. Read the material and answer without outside help. Leave an answer blank if you are unsure.",
-    start: "Start reading", finish: "Finish and save answers", save: "Save answers again",
+    directions: "Use the anonymous code assigned to you. Read the material, then open the questions. You can refer back to the material while answering. Leave an answer blank if you are unsure.",
+    start: "Start reading", begin: "Show questions", finish: "Finish and save answers", save: "Save answers again",
     completed: "Task finished. Return the downloaded JSON file to the organiser.",
   },
   "zh-CN": {
     title: "阅读试测", material: "阅读材料", reader: "参与者编号",
-    directions: "使用组织者分配的匿名编号。开始阅读即开始计时。请阅读材料并独立作答，不确定时可以留空。",
-    start: "开始阅读", finish: "结束并保存答卷", save: "重新保存答卷",
+    directions: "使用组织者分配的匿名编号。先阅读材料，再打开题目。答题时可以回看材料，不确定时可以留空。",
+    start: "开始阅读", begin: "打开题目", finish: "结束并保存答卷", save: "重新保存答卷",
     completed: "已完成本次阅读。请将下载的 JSON 答卷交给组织者。",
   },
 };
@@ -29,7 +31,7 @@ export function renderReadingTask(template, fixture, { group, studyId, text, isR
     questions: questions.map(({ id, question }) =>
       `<label>${escapeHtml(question)}<textarea name="${escapeHtml(id)}" rows="3" maxlength="8000"></textarea></label>`).join("\n"),
     taskData: embeddedJson({ studyId, group, caseId: fixture.id, questions }),
-    documentData: embeddedJson(isReport ? null :
+    documentData: embeddedJson(isReport ? text :
       `<!doctype html><html lang="${fixture.language}"><meta charset="utf-8"><style>:root{color-scheme:light dark}body{margin:1rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.6 system-ui,sans-serif}</style><pre>${escapeHtml(text)}</pre></html>`),
   };
   return template.replace(/\{\{(\w+)\}\}/gu, (_, key) => fields[key]);

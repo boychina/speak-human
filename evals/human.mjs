@@ -3,6 +3,7 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { corpusDigest, loadCorpus, median, score } from "./benchmark.mjs";
+import { taskTiming } from "./reading-task.mjs";
 
 const conditions = ["A", "B", "C"];
 const readerCode = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/u;
@@ -12,6 +13,8 @@ function validatedReplies(cases, study, responses) {
     throw Error("Provide the study.json generated with the reader packets");
   }
   if (study.corpusDigest !== corpusDigest(cases)) throw Error("Study uses a different reference corpus");
+  const phased = study.timing === taskTiming;
+  if (study.timing !== undefined && !phased) throw Error("Unsupported study timing protocol");
   if (!Array.isArray(responses) || !responses.length) throw Error("No submitted reader replies");
   const fixtures = new Map(cases.map(fixture => [fixture.id, fixture]));
   const keyFor = (group, caseId) => JSON.stringify([group, caseId]);
@@ -27,11 +30,15 @@ function validatedReplies(cases, study, responses) {
   const replies = [];
   for (const reply of responses) {
     if (reply?.studyId !== study.studyId) throw Error("Reply belongs to a different study");
-    const { caseId, group, participant, seconds, answers } = reply;
+    const { caseId, group, participant, seconds, initialReadingSeconds, answers } = reply;
     const condition = assignments.get(keyFor(group, caseId));
     if (!condition) throw Error("Reply is not assigned to this group: " + String(caseId));
     if (typeof participant !== "string" || !readerCode.test(participant)) throw Error("Invalid anonymous participant code");
     if (!Number.isFinite(seconds) || seconds <= 0) throw Error("Reply requires positive elapsed seconds: " + caseId);
+    if (phased && (!Number.isFinite(initialReadingSeconds) || initialReadingSeconds <= 0 || initialReadingSeconds > seconds)) {
+      throw Error("Initial reading seconds must be positive and at most the full task time: " + caseId);
+    }
+    if (!phased && Object.hasOwn(reply, "initialReadingSeconds")) throw Error("Reply uses a different timing protocol");
 
     if (!visited.has(participant)) visited.set(participant, { group, cases: new Map() });
     const reader = visited.get(participant);
@@ -47,12 +54,13 @@ function validatedReplies(cases, study, responses) {
     }));
     const id = createHash("sha256").update(JSON.stringify([
       study.studyId, caseId, group, participant, seconds, items.map(item => item.response),
+      ...(phased ? [initialReadingSeconds] : []),
     ])).digest("hex").slice(0, 24);
     const previous = reader.cases.get(caseId);
     if (previous === id) continue;
     if (previous) throw Error("Conflicting replies for one reader and case: " + caseId);
     reader.cases.set(caseId, id);
-    replies.push({ id, caseId, condition, participant, seconds, items });
+    replies.push({ id, caseId, condition, participant, seconds, initialReadingSeconds, items });
   }
   return replies;
 }
@@ -117,6 +125,10 @@ export function scoreStudy(cases, study, responses, grading) {
     return { omittedCaseId: caseId, taskTimeReductionVsOriginal, accuracyDifferenceVsSummary };
   }) : [];
   const readers = new Set(observations.map(row => row.participant));
+  const initialReadingByArm = study.timing === taskTiming ? Object.fromEntries(conditions.map(condition => {
+    const times = replies.filter(reply => reply.condition === condition).map(reply => reply.initialReadingSeconds);
+    return [condition, { replies: times.length, medianSeconds: median(times) }];
+  })) : undefined;
   return {
     ...score(cases, { mode: "human", observations }),
     study: {
@@ -125,6 +137,7 @@ export function scoreStudy(cases, study, responses, grading) {
       materialsDigest: study.materialsDigest,
       presentationDigest: study.presentationDigest,
       packetDigest: study.packetDigest,
+      ...(initialReadingByArm ? { timing: study.timing, initialReadingByArm } : {}),
       ...compareMatchedCases(perCase),
       caseSensitivity,
     },

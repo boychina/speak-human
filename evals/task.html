@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src blob: file:; base-uri 'none'; form-action 'none'">
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
 <title>{{title}}</title>
 <style>
   :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
@@ -17,6 +17,7 @@
   textarea, input, button { font: inherit; }
   textarea { display: block; width: 100%; box-sizing: border-box; }
   button { padding: 0.35rem 0.7rem; margin-top: 0.85rem; }
+  #begin { place-self: start; }
   @media (max-width: 52rem) {
     .columns { grid-template-columns: 1fr; }
     iframe { min-height: 16rem; height: 45vh; }
@@ -31,8 +32,9 @@
   <button>{{start}}</button>
 </form>
 <div class="columns" id="trial" hidden>
-  <iframe title="{{material}}" sandbox="allow-same-origin"></iframe>
-  <form id="answers">
+  <iframe title="{{material}}" sandbox="allow-scripts"></iframe>
+  <button id="begin" type="button">{{begin}}</button>
+  <form id="answers" hidden>
     {{questions}}
     <button>{{finish}}</button>
   </form>
@@ -47,20 +49,32 @@
   const task = JSON.parse(document.querySelector("#task").textContent);
   const intro = document.querySelector("#intro");
   const trial = document.querySelector("#trial");
+  const frame = trial.querySelector("iframe");
+  const begin = document.querySelector("#begin");
   const answers = document.querySelector("#answers");
   const complete = document.querySelector("#complete");
-  let participant, started, response;
+  let participant, started, questionsOpened, response;
+  const elapsedSeconds = () => Math.max(1, Math.round(performance.now() - started)) / 1000;
   intro.addEventListener("submit", event => {
     event.preventDefault();
-    if (started !== undefined) return;
+    if (participant !== undefined) return;
     participant = new FormData(intro).get("participant");
     const material = JSON.parse(document.querySelector("#material").textContent);
-    const frame = trial.querySelector("iframe");
-    frame.src = material === null ? "./read.html" : URL.createObjectURL(new Blob([material], { type: "text/html;charset=utf-8" }));
-    started = performance.now();
+    const url = URL.createObjectURL(new Blob([material], { type: "text/html;charset=utf-8" }));
+    frame.addEventListener("load", () => {
+      started = performance.now();
+      trial.hidden = false;
+      frame.focus();
+    }, { once: true });
+    frame.src = url;
     intro.hidden = true;
-    trial.hidden = false;
-    trial.querySelector("iframe").focus();
+  });
+  begin.addEventListener("click", () => {
+    if (started === undefined || questionsOpened !== undefined) return;
+    questionsOpened = elapsedSeconds();
+    begin.hidden = true;
+    answers.hidden = false;
+    answers.querySelector("textarea").focus();
   });
   function download() {
     const file = new Blob([JSON.stringify(response, null, 2) + "\n"], { type: "application/json" });
@@ -73,11 +87,12 @@
   }
   answers.addEventListener("submit", event => {
     event.preventDefault();
-    if (started === undefined || response) return;
-    const seconds = Math.max(1, Math.round(performance.now() - started)) / 1000;
+    if (questionsOpened === undefined || response) return;
+    const seconds = elapsedSeconds();
     const fields = new FormData(answers);
     response = {
       studyId: task.studyId, caseId: task.caseId, group: task.group, participant, seconds,
+      initialReadingSeconds: questionsOpened,
       answers: Object.fromEntries(task.questions.map(({ id }) => [id, fields.get(id).trim()])),
     };
     trial.hidden = true;

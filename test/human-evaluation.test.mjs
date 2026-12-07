@@ -30,12 +30,15 @@ test("distribution-ready tasks keep the grading key and arm outside reader HTML"
     await preparePilot(dir);
     const manifest = JSON.parse(await readFile(join(dir, "study.json"), "utf8"));
     assert.match(manifest.studyId, /^[\da-f-]{36}$/);
+    assert.equal(manifest.timing, "read-then-answer");
     const row = manifest.assignments.find(item => item.condition === "C" && item.caseId === "rollback-window");
     const ordinal = String(row.order).padStart(2, "0");
     const html = await readFile(join(dir, "reader-packets", row.group, `${ordinal}-${row.caseId}`, "task.html"), "utf8");
-    assert.match(html, /<iframe[^>]*sandbox="allow-same-origin"/);
+    assert.match(html, /<iframe[^>]*sandbox="allow-scripts"/);
     assert.match(html, new RegExp(manifest.studyId));
     const task = JSON.parse(html.match(/<script type="application\/json" id="task">([^]*?)<\/script>/u)[1]);
+    const material = JSON.parse(html.match(/<script type="application\/json" id="material">([^]*?)<\/script>/u)[1]);
+    assert.equal(material, await readFile(join(dir, "reader-packets", row.group, `${ordinal}-${row.caseId}`, "read.html"), "utf8"));
     assert.deepEqual(Object.keys(task).sort(), ["caseId", "group", "questions", "studyId"].sort());
     assert.ok(task.questions.every(q => Object.keys(q).length === 2 && !Object.hasOwn(q, "answer")));
     const guide = await readFile(join(dir, "reader-packets", row.group, "index.html"), "utf8");
@@ -43,6 +46,26 @@ test("distribution-ready tasks keep the grading key and arm outside reader HTML"
   } finally {
     await rm(root, { force: true, recursive: true });
   }
+});
+
+test("phased studies validate and summarize initial reading time separately from task time", async () => {
+  const { prepareGrading, scoreStudy } = await import("../evals/human.mjs");
+  const phased = { ...study, timing: "read-then-answer" };
+  const timed = responses.map((row, index) => ({ ...row, initialReadingSeconds: [30, 20, 15][index] }));
+  assert.throws(() => prepareGrading(cases, phased, responses), /initial reading seconds/i);
+  assert.throws(() => prepareGrading(cases, phased, [{ ...timed[0], initialReadingSeconds: 90 }]), /initial reading seconds/i);
+  assert.throws(() => prepareGrading(cases, study, timed), /timing protocol/i);
+  assert.throws(() => prepareGrading(cases, phased, [...timed, { ...timed[0], initialReadingSeconds: 31 }]), /conflicting replies/i);
+  const grading = prepareGrading(cases, phased, timed);
+  for (const reply of grading.replies) reply.correctAnswers = [];
+  const result = scoreStudy(cases, phased, timed, grading);
+  assert.equal(result.study.timing, "read-then-answer");
+  assert.deepEqual(result.study.initialReadingByArm, {
+    A: { replies: 1, medianSeconds: 30 },
+    B: { replies: 1, medianSeconds: 20 },
+    C: { replies: 1, medianSeconds: 15 },
+  });
+  assert.equal(result.study.taskTimeReductionVsOriginal, 0.5);
 });
 
 test("collected replies are unlabeled for grading and rejoin by opaque reply ID", async () => {

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { chromium, webkit } from "playwright";
+import { preparePilot } from "./pilot.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const run = promisify(execFile);
@@ -72,7 +73,42 @@ async function verifyPrint(page, url) {
   assert.equal(state.after, state.before, "printing must restore the reader's disclosure state");
 }
 
-async function checkBrowser(name, reports) {
+async function verifyTask(page, { url, condition, studyId, group, caseId }) {
+  await page.goto(url);
+  await page.locator("#intro input").fill("synthetic-browser-check");
+  await page.locator("#intro button").click();
+  const frame = page.frameLocator("iframe");
+  if (condition === "C") {
+    const link = frame.locator("a.ref").first();
+    const hash = await link.getAttribute("href");
+    await link.click();
+    const target = frame.locator(hash + ":focus");
+    await target.waitFor({ state: "visible" });
+    assert.ok(await target.evaluate(node => {
+      const box = node.getBoundingClientRect();
+      return node.closest("details").open && box.top < innerHeight && box.bottom > 0;
+    }));
+  } else {
+    assert.ok((await frame.locator("pre").innerText()).trim().length > 0);
+  }
+  assert.equal(await page.locator("#answers").isVisible(), false);
+  await page.locator("#begin").click();
+  assert.equal(await page.locator("#answers").isVisible(), true);
+  await page.locator("#answers textarea").first().fill("synthetic answer");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#answers button").click(),
+  ]);
+  const reply = JSON.parse(await readFile(await download.path(), "utf8"));
+  assert.equal(reply.studyId, studyId);
+  assert.equal(reply.group, group);
+  assert.equal(reply.caseId, caseId);
+  assert.equal(reply.participant, "synthetic-browser-check");
+  assert.ok(reply.initialReadingSeconds > 0 && reply.initialReadingSeconds <= reply.seconds);
+  assert.ok(Object.values(reply.answers).includes("synthetic answer"));
+}
+
+async function checkBrowser(name, reports, tasks) {
   const browser = await engines[name]();
   try {
     for (const width of [320, 1280]) {
@@ -96,13 +132,16 @@ async function checkBrowser(name, reports) {
             throw Error(description + ": browser verification failed", { cause: error });
           }
         }
+        for (const task of tasks) {
+          await verifyTask(page, task);
+        }
         if (width === 1280 && name !== "webkit") {
           await verifyPrint(page, reports[0].url);
           console.log(`${name}: A4 printing expanded disclosures and restored the open section`);
         }
         assert.deepEqual(requests, [], `${name} ${width}px made a network request`);
         assert.deepEqual(pageErrors, [], `${name} ${width}px had a page error`);
-        console.log(`${name} ${width}px: ${reports.length} offline reports, evidence click and direct link passed`);
+        console.log(`${name} ${width}px: ${reports.length} offline reports and ${tasks.length} timed reader tasks passed`);
       } finally {
         await context.close();
       }
@@ -129,7 +168,15 @@ async function main() {
     const makeReport = (id, dir) => ({ id, url: pathToFileURL(join(dir, "report.html")).href });
     const reports = [makeReport("legacy", legacy),
       ...(await readdir(fixtures)).sort().map(id => makeReport(id, join(fixtures, id)))];
-    for (const name of engine ? [engine] : ["chromium", "webkit"]) await checkBrowser(name, reports);
+    const study = join(out, "study");
+    await preparePilot(study);
+    const { studyId, assignments } = JSON.parse(await readFile(join(study, "study.json"), "utf8"));
+    const tasks = assignments.filter(row => row.caseId === "account-clarification").map(row => {
+      const folder = `${String(row.order).padStart(2, "0")}-${row.caseId}`;
+      const url = pathToFileURL(join(study, "reader-packets", row.group, folder, "task.html")).href;
+      return { ...row, studyId, url };
+    });
+    for (const name of engine ? [engine] : ["chromium", "webkit"]) await checkBrowser(name, reports, tasks);
   } finally {
     await rm(out, { recursive: true, force: true });
   }

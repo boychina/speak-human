@@ -21,7 +21,7 @@ Use the same questions across conditions. Randomize conditions across readers, c
 ## Run the offline reader pilot
 
 1. Generate a fresh pilot with `node evals/pilot.mjs /path/to/new-pilot-dir`. Keep the generated study manifest and use the same reference corpus and packet set throughout the run. Keep trials with different study IDs separate.
-2. Give each reader an anonymous code and the folder for one assigned group. Their entry point is `index.html`. Ask them to follow its task order. The material and questions appear when the reader starts. Finishing freezes elapsed time and downloads a JSON reply. Keep only replies from completed tasks; record dropouts separately. The packets work locally in Chrome.
+2. Give each reader an anonymous code and the folder for one assigned group. Their entry point is `index.html`. Ask them to follow its task order. The material appears first. The reader opens the questions when ready and can still consult the material while answering. Finishing freezes elapsed time and downloads a JSON reply. Keep only replies from completed tasks and record dropouts separately. The packets work locally in Chrome.
 3. Put the returned JSON files in a local directory. Build a grading packet, then give only that packet to the grader. It contains questions, references and answers with opaque reply IDs. Reader aliases, group labels and timings stay with the organiser.
 
 ```sh
@@ -32,6 +32,8 @@ node evals/human.mjs score /path/to/pilot/study.json /path/to/replies /path/to/g
 Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator. Collection and scoring count identical re-exports once and report `duplicateCopies`. Replies with different answers or elapsed times for the same reader and case require the organiser to resolve the conflict. The scorer checks study IDs and matches each distinct reply to its grade. Keep participant responses and grades outside Git.
 
 The results include counts, time and accuracy per arm and case coverage. The manifest and results record `materialsDigest` for the authored summaries and models, `presentationDigest` for the rendered reading files, and `packetDigest` for the reading files, timed task pages, questions and group guides. Each new study gets its own ID, and identical packets share the same `packetDigest`. Earlier manifests still score with the fingerprints they contain.
+
+New packets embed each assigned material inside its timed task. The answer file links to that task through the study ID, group and case. Under the `read-then-answer` timing protocol, `initialReadingSeconds` runs from material display to opening the questions, and `seconds` runs from material display to finishing the task. The reading material remains available during the second interval. `study.initialReadingByArm` reports the reply count and median before questions opened. The comparison still uses full task time. Keep earlier timing batches separate.
 
 The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
 
@@ -87,7 +89,7 @@ npx --no-install playwright install chromium webkit
 node evals/browser-check.mjs
 ```
 
-检查 20 份 v2 回归报告及一份 v1 CLI 报告。浏览器直接打开本地文件，拦截并检查外部 HTTP 请求，在 320px 和 1280px 下校验引用唯一性、附录默认折叠、点击后定位、直接打开带锚点的链接和页面溢出。GitHub Actions 的浏览器作业会安装两个引擎及系统依赖。本机已安装 Chrome 时，可用 `node evals/browser-check.mjs chrome` 跳过浏览器下载。浏览器工具只用于验证。[Playwright 浏览器安装说明](https://playwright.dev/docs/browsers)
+检查 20 份 v2 回归报告及一份 v1 CLI 报告。浏览器直接打开本地文件，拦截并检查外部 HTTP 请求，在 320px 和 1280px 下校验引用唯一性、附录默认折叠、点击后定位、直接打开带锚点的链接和页面溢出。三个计时任务另外覆盖三组材料显示、Reader 内嵌引用跳转及答卷下载。GitHub Actions 的浏览器作业会安装两个引擎及系统依赖。本机已安装 Chrome 时，可用 `node evals/browser-check.mjs chrome` 跳过浏览器下载。浏览器工具只用于验证。[Playwright 浏览器安装说明](https://playwright.dev/docs/browsers)
 
 ## 首轮独立材料评阅
 
