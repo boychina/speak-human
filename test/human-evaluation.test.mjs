@@ -145,6 +145,29 @@ test("phased studies validate and summarize initial reading time separately from
   assert.equal(result.study.taskTimeReductionVsOriginal, 0.5);
 });
 
+test("initial reading comparison excludes cases missing one or more conditions", async () => {
+  const { prepareGrading, scoreStudy } = await import("../evals/human.mjs");
+  const extraCase = cases.find(fixture => fixture.id === "weekly-progress");
+  const extraAssignment = { ...assignments[0], caseId: extraCase.id, order: 2 };
+  const phased = { ...study, timing: "read-then-answer", assignments: [...assignments, extraAssignment] };
+  const matched = responses.map((row, index) => ({ ...row, initialReadingSeconds: [30, 20, 25][index] }));
+  const unmatched = {
+    ...matched[0], caseId: extraCase.id, seconds: 200, initialReadingSeconds: 170,
+    answers: Object.fromEntries(extraCase.gold.map(({ id }) => [id, ""])),
+  };
+  const report = submitted => {
+    const grading = prepareGrading(cases, phased, submitted);
+    for (const reply of grading.replies) reply.correctAnswers = [];
+    return scoreStudy(cases, phased, submitted, grading).study;
+  };
+  const result = report([...matched, unmatched]);
+  assert.equal(result.matchedCases, 1);
+  assert.deepEqual(result.initialReadingByArm.A, { replies: 2, medianSeconds: 100 });
+  assert.deepEqual(result.matchedInitialReadingByArm, { A: 30, B: 20, C: 25 });
+  assert.equal(result.taskTimeReductionVsOriginal, 0.5);
+  assert.deepEqual(report([unmatched]).matchedInitialReadingByArm, { A: null, B: null, C: null });
+});
+
 test("collected replies are unlabeled for grading and rejoin by opaque reply ID", async () => {
   const { prepareGrading, scoreStudy } = await import("../evals/human.mjs");
   const bundle = prepareGrading(cases, study, responses);
@@ -164,6 +187,7 @@ test("collected replies are unlabeled for grading and rejoin by opaque reply ID"
     ...bundle, replies: bundle.replies.map(reply => ({ ...reply, correctAnswers: ["threshold", "content"] })),
   };
   const result = scoreStudy(cases, study, responses, graded);
+  assert.ok(!Object.hasOwn(result.study, "matchedInitialReadingByArm"));
   assert.equal(result.arms.A.medianSeconds, 80);
   assert.equal(result.arms.C.medianSeconds, 40);
   assert.equal(result.arms.B.accuracy, 2 / 3);

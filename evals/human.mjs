@@ -165,12 +165,12 @@ export function scoreStudy(cases, study, responses, grading) {
   if (grading.replies.length !== replies.length || grades.size !== replies.length || replies.some(row => !grades.has(row.id))) {
     throw Error("Provide one grade for every collected reply");
   }
-  const observations = replies.map(({ id, caseId, condition, participant, seconds, items }) => {
+  const observations = replies.map(({ id, caseId, condition, participant, seconds, initialReadingSeconds, items }) => {
     const correctAnswers = grades.get(id);
     if (!Array.isArray(correctAnswers)) throw Error("Reply is ungraded: " + id);
     const eligible = new Set(items.filter(item => item.response.trim()).map(item => item.id));
     if (correctAnswers.some(question => !eligible.has(question))) throw Error("Cannot mark a blank or unknown answer correct: " + id);
-    return { caseId, condition, participant, seconds, correctAnswers };
+    return { caseId, condition, participant, seconds, initialReadingSeconds, correctAnswers };
   });
 
   const scored = score(cases, { mode: "human", observations });
@@ -185,6 +185,9 @@ export function scoreStudy(cases, study, responses, grading) {
     const times = replies.filter(reply => reply.condition === condition).map(reply => reply.initialReadingSeconds);
     return [condition, { replies: times.length, medianSeconds: median(times) }];
   })) : undefined;
+  const matchedInitialReadingByArm = initialReadingByArm && Object.fromEntries(conditions.map(condition => [
+    condition, median(inputs.map(({ arms }) => median(arms[condition].map(row => row.initialReadingSeconds)))),
+  ]));
   return {
     ...scored,
     study: {
@@ -193,7 +196,7 @@ export function scoreStudy(cases, study, responses, grading) {
       materialsDigest: study.materialsDigest,
       presentationDigest: study.presentationDigest,
       packetDigest: study.packetDigest,
-      ...(initialReadingByArm ? { timing: study.timing, initialReadingByArm } : {}),
+      ...(initialReadingByArm ? { timing: study.timing, initialReadingByArm, matchedInitialReadingByArm } : {}),
       ...compareMatchedCases(perCase),
       caseSensitivity,
       readerSensitivity: measureReaderSensitivity(inputs),
