@@ -225,6 +225,19 @@ function expandReplyFile(file) {
   return replies;
 }
 
+async function readReplies(path, studyId) {
+  const file = await readJson(path);
+  try {
+    const replies = expandReplyFile(file);
+    if (studyId && replies.some(reply => reply?.studyId !== studyId)) {
+      throw Error("Reply belongs to a different study");
+    }
+    return replies;
+  } catch (error) {
+    throw Error(`${path}: ${error.message}`, { cause: error });
+  }
+}
+
 async function main() {
   const [command, manifest, responsesDir, gradingPath, ...extra] = process.argv.slice(2);
   const coverageOnly = command === "coverage";
@@ -235,7 +248,7 @@ async function main() {
   }
   const [cases, study, files] = await Promise.all([loadCorpus(), readJson(manifest), readdir(responsesDir, { withFileTypes: true })]);
   const paths = files.filter(entry => entry.isFile() && entry.name.endsWith(".json")).map(entry => join(responsesDir, entry.name));
-  const responses = (await Promise.all(paths.map(readJson))).flatMap(expandReplyFile);
+  const responses = (await Promise.all(paths.map(path => readReplies(path, study?.studyId)))).flat();
   if (coverageOnly) {
     const replies = validatedReplies(cases, study, responses, { allowEmpty: true });
     console.log(JSON.stringify({

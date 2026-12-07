@@ -30,7 +30,7 @@ node evals/human.mjs collect /path/to/pilot/study.json /path/to/replies /path/to
 node evals/human.mjs score /path/to/pilot/study.json /path/to/replies /path/to/graded.json
 ```
 
-Run `coverage` as replies arrive, even with an empty reply directory. It counts readers with replies, complete packets and cases with zero replies by group. A group can cover all its cases through several partial returns while having zero complete packets. The report also counts cases with replies from all three conditions. It contains the study and packet IDs and counts without reader codes, timings or answer text.
+Run `coverage` as replies arrive, even with an empty reply directory. It counts readers with replies, complete packets and cases with zero replies by group. A group can cover all its cases through several partial returns while having zero complete packets. The report also counts cases with replies from all three conditions. It contains the study and packet IDs and counts without reader codes, timings or answer text. If a different batch's reply is in the directory, the command identifies the file so the organiser can return it to the matching batch.
 
 Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator. Collection and scoring count identical re-exports once and report `duplicateCopies`. Replies with different answers or elapsed times for the same reader and case require the organiser to resolve the conflict. The scorer checks study IDs and matches each distinct reply to its grade. Keep participant responses and grades outside Git.
 

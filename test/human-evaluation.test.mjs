@@ -69,7 +69,12 @@ test("CLI collects packet exports alongside earlier individual replies without d
     assert.deepEqual(result.study.groupCoverage, intake.groupCoverage);
 
     await writeFile(packet, JSON.stringify({ replies: [first, responses[1]] }));
-    assert.throws(() => run("score"), /one reader, group and study/u);
+    assert.throws(() => run("score"), /packet\.json: Reply packet must contain one reader, group and study/u);
+
+    await writeFile(packet, JSON.stringify({ replies: [first, extra] }));
+    const foreign = join(directory, "another-batch.json");
+    await writeFile(foreign, JSON.stringify({ replies: [{ ...first, studyId: "other-run" }] }));
+    assert.throws(() => run("coverage"), /another-batch\.json: Reply belongs to a different study/u);
   } finally {
     await rm(root, { force: true, recursive: true });
   }
