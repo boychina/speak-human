@@ -130,6 +130,8 @@ node evals/browser-check.mjs
 
 检查 42 份报告，包括 20 份 v2 回归报告、试测包内 20 份独立生成的 C 组报告、一份 v1 CLI 报告和一份含长标签及柱状图的详细报告。浏览器直接打开本地文件，拦截外部 HTTP 请求，在 320px 和 1280px 下逐项核对默认正文内容及出现次数，复算速览和正文预算，并检查图解标签是否被裁切。还会校验引用唯一性、附录默认折叠、点击后定位、直接打开带锚点的链接和页面溢出。三个计时任务和一个短包另外覆盖独立材料的三组显示、Reader 内嵌引用跳转及答卷下载。GitHub Actions 的浏览器作业会安装两个引擎及系统依赖。本机已安装 Chrome 时，可用 `node evals/browser-check.mjs chrome` 跳过浏览器下载。浏览器工具只用于验证。[Playwright 浏览器安装说明](https://playwright.dev/docs/browsers)
 
+安装 Pandoc 和 Playwright 后，运行 `node evals/markdown-check.mjs` 可另行验证 Markdown 导出。本机也可传入 `chrome`。检查将 41 组正文和附录转换为 GFM HTML，核对每条编号引用和唯一原文锚点，并针对容易生成同名锚点的图解标题执行两次实际点击，覆盖从正文和附录跳转到原文的位置。浏览器请求由本地检查脚本响应。GitHub Actions 的浏览器作业也运行此项检查。
+
 ## 首轮独立材料评阅
 
 用 `node evals/benchmark.mjs score evals/pilot-observations.json` 复算。该档案对应材料提交 `5903b2e`。评阅者按匿名选项比较五类文档的五个样本和参考答案。可直接回答当前条目的引用证据计入保留。原文与其他选项的格式及内容差异仍可能暴露分组。普通摘要与 Reader 材料在同一开发会话制作，因此这是试测。
