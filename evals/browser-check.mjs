@@ -44,6 +44,16 @@ async function verifyReport(page, url, description) {
     assert.equal(targets, 1, description + ": expected one evidence target for " + hash);
   }
 
+  const coveredNodes = await page.locator(".diagram-scroll svg").evaluateAll(diagrams => diagrams.flatMap(diagram => {
+    const boxes = [...diagram.querySelectorAll(":scope > rect")].map(node => node.getBBox());
+    const overlaps = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x &&
+      a.y < b.y + b.height && a.y + a.height > b.y;
+    return [...diagram.querySelectorAll(":scope > text[paint-order], :scope > circle")]
+      .filter(label => boxes.some(box => overlaps(label.getBBox(), box)))
+      .map(label => label.textContent || "numbered marker");
+  }));
+  assert.deepEqual(coveredNodes, [], description + ": arrow labels must clear the diagram nodes");
+
   const link = page.locator("main .lede .ref").first();
   const hash = await link.getAttribute("href");
   await link.click();

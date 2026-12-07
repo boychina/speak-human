@@ -20,7 +20,7 @@ Before delivery, compare the graphic to the original source, not just the text s
 
 Prefer one compact diagram. Do not repeat every arrow in visible prose; text alternatives are collapsed in HTML and moved to evidence.md for Markdown. Keep important branch conditions visible and check label readability. Crop empty leading grid rows/columns; use short labels. Decision lists are not decorative figures.
 
-When two HTML edge labels share a midpoint, the renderer marks the arrows with distinct numbers and puts the corresponding conditions and evidence links below the graphic. Each condition still counts once toward the main reading budget.
+When HTML edge labels share a midpoint or a label would cover a node, the renderer can number the arrow and put the condition and its evidence links below the graphic. For horizontal arrows, the number sits above the arrow. Each condition still counts once toward the main reading budget.
 
 ## Renderer data
 

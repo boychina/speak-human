@@ -127,14 +127,23 @@ function escapeMd(text) {
 function labels(language){return language==="en"?{brand:"Speak Human!",quick:"30 seconds",understand:"3 minutes",deep:"Details on demand",key:"Key points",actions:"What to do",details:"Details and constraints",risks:"Risks",questions:"What the source does not explain",evidence:"Source evidence",inferred:"Inference",source:"Source",reader:"Reader",review:"Needs review",audit:"Agent review notes",scope:"Source coverage is partial",diagram:"Diagram",line:"lines",generated:"Source fidelity matters; the original remains authoritative.",goal:"Goal"}:{brand:"说人话！ · Speak Human",quick:"30 秒速览",understand:"3 分钟看懂",deep:"按需深入",key:"关键结论",actions:"要做什么",details:"细节与约束",risks:"风险",questions:"原文未说清楚的事",evidence:"原文依据",inferred:"推断",source:"原文",reader:"读者",review:"待复核",audit:"Agent 自检记录",scope:"原文仅部分可读",diagram:"图解",line:"行",generated:"如有冲突，以原文为准。",goal:"阅读目标"}}
 
 function edgeMarkerCandidates({ x1, y1, x2, y2 }, nodeCenters) {
-  return [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8].map(fraction => ({
+  // Keep the arrowhead visible in the narrow space between horizontal neighbors.
+  const offset = y1 === y2 ? 14 : 0;
+  return [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map(fraction => ({
     x: x1 + (x2 - x1) * fraction,
-    y: y1 + (y2 - y1) * fraction,
+    y: y1 + (y2 - y1) * fraction - offset,
   })).filter(point => nodeCenters.every(node => {
     const dx = Math.max(0, Math.abs(point.x - node.x) - 104);
     const dy = Math.max(0, Math.abs(point.y - node.y) - 27);
     return Math.hypot(dx, dy) >= 10;
   }));
+}
+
+function edgeLabelCoversNode({ edge, labelX, labelY }, nodeCenters) {
+  // Reserve one em per character plus space for the label's outline.
+  const halfWidth = Array.from(edge.label).length * 6 + 2;
+  return nodeCenters.some(({ x, y }) =>
+    Math.abs(labelX - x) < 104 + halfWidth && labelY - 12 < y + 27 && labelY + 4 > y - 27);
 }
 
 function svgDiagram(d,index){
@@ -149,7 +158,10 @@ function svgDiagram(d,index){
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const scale = Math.min(dx === 0 ? Infinity : 104 / Math.abs(dx), dy === 0 ? Infinity : 27 / Math.abs(dy));
-    const segment = { edge, x1: a.x + dx * scale, y1: a.y + dy * scale, x2: b.x - dx * scale, y2: b.y - dy * scale };
+    const segment = {
+      edge, x1: a.x + dx * scale, y1: a.y + dy * scale, x2: b.x - dx * scale, y2: b.y - dy * scale,
+      labelX: (a.x + b.x) / 2, labelY: (a.y + b.y) / 2 - 5,
+    };
     if (edge.label) {
       // Grid centres are integers. Equal sums identify an identical midpoint.
       const key = `${a.x + b.x}:${a.y + b.y}`;
@@ -161,6 +173,10 @@ function svgDiagram(d,index){
   const numberedEdges = [];
   const markers = new Map();
   const nodeCenters = d.nodes.map(pos);
+  const setMarker = (segment, spot) => {
+    numberedEdges.push(segment.edge);
+    markers.set(segment, { ...spot, number: numberedEdges.length });
+  };
   for (const group of labelGroups.values()) {
     // Edges with the same midpoint cannot share an endpoint. With five nodes there are at most two.
     if (group.length < 2) continue;
@@ -179,19 +195,24 @@ function svgDiagram(d,index){
       }
     }
     for (const [segment, spot] of pair ?? []) {
-      numberedEdges.push(segment.edge);
-      markers.set(segment, { ...spot, number: numberedEdges.length });
+      setMarker(segment, spot);
     }
   }
+  for (const segment of segments) {
+    if (!segment.edge.label || markers.has(segment) || !edgeLabelCoversNode(segment, nodeCenters)) continue;
+    const spot = edgeMarkerCandidates(segment, nodeCenters).find(candidate => [...markers.values()].every(marker =>
+      Math.hypot(candidate.x - marker.x, candidate.y - marker.y) >= 20));
+    if (spot) setMarker(segment, spot);
+  }
   const edges = segments.map(segment => {
-    const { edge, x1, y1, x2, y2 } = segment;
+    const { edge, x1, y1, x2, y2, labelX, labelY } = segment;
     const path = `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="currentColor" opacity=".65" stroke-width="1.5" fill="none" marker-end="url(#${marker})"/>`;
     const callout = markers.get(segment);
     if (callout) {
       const { x, y, number } = callout;
       return `${path}<circle cx="${x}" cy="${y}" r="9" fill="var(--bg)" stroke="currentColor"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" fill="currentColor">${number}</text>`;
     }
-    const label = edge.label ? `<text x="${(x1+x2)/2}" y="${(y1+y2)/2-5}" text-anchor="middle" font-size="12" fill="currentColor" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${h(edge.label)}</text>` : "";
+    const label = edge.label ? `<text x="${labelX}" y="${labelY}" text-anchor="middle" font-size="12" fill="currentColor" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${h(edge.label)}</text>` : "";
     return path + label;
   }).join("");
   const nodes=d.nodes.map(n=>{const p=pos(n),chars=Array.from(n.label),chunks=[];while(chars.length)chunks.push(chars.splice(0,12).join(""));return `<rect x="${p.x-104}" y="${p.y-27}" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/>${chunks.map((s,i)=>`<text x="${p.x}" y="${p.y+5+(i-(chunks.length-1)/2)*17}" font-size="15" fill="currentColor" text-anchor="middle">${h(s)}</text>`).join("")}`}).join("");

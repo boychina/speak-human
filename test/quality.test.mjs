@@ -405,3 +405,33 @@ test("crossing arrows with the same label centre retain readable, traceable cond
     }
   }
 });
+
+test("edge labels that would cover a node move to a numbered condition with its own evidence", () => {
+  const m = makeV2();
+  const condition = "由服务负责人办理";
+  m.diagrams = [{
+    id: "migration-steps", type: "flow", title: "服务账号登记", priority: "P1", status: "fact",
+    refs: ["service"],
+    nodes: [
+      { id: "service", label: "服务账号", row: 0, col: 0, refs: ["service"] },
+      { id: "register", label: "人工登记", row: 0, col: 1, refs: ["service"] },
+    ],
+    edges: [{ from: "service", to: "register", label: condition, refs: ["service"] }],
+  }];
+  const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
+  assert.deepEqual(validate(m, source), []);
+  const html = renderHtml(m, template);
+  const svg = html.match(/<svg[^]*?<\/svg>/u)[0];
+  assert.doesNotMatch(svg, /由服务负责人办理/u);
+  assert.match(svg, /<path d="M229 62 L251 62"[^>]*marker-end="url\(#arrow-0\)"\/>/u);
+  assert.match(svg, /<circle cx="240" cy="48"[^>]*\/>.*>1<\/text>/u);
+  assert.match(html, /<ol class="edge-labels"><li>由服务负责人办理 [^]*?#src-service[^]*?<\/li><\/ol>/u);
+  assert.match(renderMarkdown(m), /由服务负责人办理/u);
+  assert.match(renderEvidence(m), /由服务负责人办理/u);
+
+  Object.assign(m.diagrams[0].nodes[1], { row: 1, col: 0 });
+  assert.deepEqual(validate(m, source), []);
+  const vertical = renderHtml(m, template);
+  assert.match(vertical.match(/<svg[^]*?<\/svg>/u)[0], /由服务负责人办理/u);
+  assert.doesNotMatch(vertical, /class="edge-labels"/u);
+});
