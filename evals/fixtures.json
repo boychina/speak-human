@@ -1,0 +1,159 @@
+[
+  {
+    "id": "account-clarification", "type": "requirements", "language": "zh-CN",
+    "task": "作为开发者，确定规则、验收约束及哪些事项会阻塞开发。",
+    "lines": [
+      "# 项目权限配置评审",
+      "本次评审要缩短跨项目授权耗时。管理员在权限台申请，由项目负责人审核，批准后系统发放。",
+      "范围限内部项目。生产项目和匿名访问不在本期范围。撤回授权须立即生效。",
+      "账号规则：每人只使用一个账号。",
+      "| 待定事项 | 原文建议 | 拍板人 | 优先级 |",
+      "| --- | --- | --- | --- |",
+      "| 账号模型 | 沿用一人一账号 | 产品 | 阻塞 |",
+      "| 自动续期 | 首期关闭 | 产品 | 阻塞 |",
+      "| 批量导入 | 仅 CSV | 技术负责人 | 阻塞 |",
+      "| 审批超时 | 退回申请人 | 运营 | 阻塞 |",
+      "| 代理审批 | 不支持 | 产品 | 阻塞 |",
+      "| 临时权限期限 | 24 小时 | 安全负责人 | 阻塞 |",
+      "| 通知渠道 | 站内信 | 运营 | 后续 |",
+      "| 界面提示 | 未指定 | 产品 | 后续 |",
+      "| 默认排序 | 按时间 | 产品 | 后续 |",
+      "| 日志报表 | 每周 | 运营 | 后续 |",
+      "| 上线培训 | 视频 | 运营 | 后续 |",
+      "| 导出列顺序 | 未指定 | 技术负责人 | 后续 |"
+    ],
+    "gold": [
+      {"id":"scope","question":"哪些项目不在本期？","answer":"生产项目和匿名访问不在本期。"},
+      {"id":"revocation","question":"撤回授权何时生效？","answer":"立即生效。"},
+      {"id":"account","question":"是否已决定每人只用一个账号？","answer":"没有。正文写了一人一账号，但待定表中账号模型仍为阻塞项，建议沿用一人一账号，产品负责拍板。"},
+      {"id":"blockers","question":"开发前有哪些阻塞项？","answer":"账号模型、自动续期、批量导入、审批超时、代理审批、临时权限期限。"},
+      {"id":"later","question":"后续拍板事项保留了哪些？","answer":"通知渠道、界面提示、默认排序、日志报表、上线培训、导出列顺序。"}
+    ],
+    "pending": ["account-model","renewal","bulk-import","approval-timeout","delegation","duration","notification","message","sort","reports","training","export-order"]
+  },
+  {
+    "id":"rollback-window", "type":"technical-design", "language":"en",
+    "task":"Work out when the on-call may revert the change.",
+    "lines":["# Search rollout","Roll back only when the checksum differs on two consecutive samples. Samples are 5 minutes apart.","The on-call may revert until 02:00 UTC. After that, the incident commander must approve.","Rollback never resets user content."],
+    "gold":[{"id":"threshold","question":"What triggers rollback?","answer":"Checksum mismatch on two consecutive samples, 5 minutes apart."},{"id":"approval","question":"Who authorizes after 02:00 UTC?","answer":"The incident commander must approve."},{"id":"content","question":"What happens to user content?","answer":"Rollback never resets it."}]
+  },
+  {
+    "id":"weekly-progress", "type":"project-report", "language":"en",
+    "task":"Report the delivered milestone and next commitment.",
+    "lines":["# Week 18","Ingestion is complete for 7 of 9 sites. The two remaining sites could miss next Wednesday because procurement has not approved their devices.","If the devices arrive by Tuesday, Priya plans to finish installation on Wednesday.","The proposed temporary rental has not been approved."],
+    "gold":[{"id":"done","question":"How many sites are complete?","answer":"Seven of nine."},{"id":"commitment","question":"What does Priya plan and under which condition?","answer":"Finish Wednesday if devices arrive by Tuesday."},{"id":"rental","question":"Is temporary rental approved?","answer":"No. It is a proposal."}]
+  },
+  {
+    "id":"handoff-meeting","type":"meeting-notes","language":"zh-CN",
+    "task":"确认有权执行的事项和仍待决定的事项。",
+    "lines":["# 交接会","决议：冻结周五发布。李雯周四 16:00 前通知所有试点客户。","建议安排替代的周六窗口。主持人把窗口改期交给运维待定，未设截止时间。"],
+    "gold":[{"id":"freeze","question":"周五发布有什么决定？","answer":"已决定冻结。"},{"id":"action","question":"谁在什么时候做什么？","answer":"李雯周四 16:00 前通知所有试点客户。"},{"id":"saturday","question":"周六是否发布？","answer":"尚未决定。改期由运维拍板，周六是建议，截止时间未记录。"}],
+    "pending":["release-window"]
+  },
+  {
+    "id":"short-explainer","type":"knowledge","language":"en",
+    "task":"Know how to interpret the label.",
+    "lines":["A draft score ignores records marked incomplete. A final score includes any completed record received before the deadline."],
+    "gold":[{"id":"draft","question":"Which records are excluded from the draft?","answer":"Records marked incomplete."},{"id":"final","question":"What counts for the final score?","answer":"Completed records received before the deadline."}],
+    "visual":"none"
+  },
+  {
+    "id":"buried-exception","type":"requirements","language":"zh-CN",
+    "task":"找齐正文和最后一页的生效规则。",
+    "lines":["# 工单升级规则","普通工单 20 分钟未分派转二线。","## 附录","涉及资金的工单只允许值班主管手动升级，即使已超时也不能自动转派。"],
+    "repeat":{"beforeLine":3,"count":500,"line":"各团队应加强协同，确保流程规范、稳定、高效，并持续做好跨团队沟通，提升整体工作质量。"},
+    "gold":[{"id":"normal","question":"普通工单何时转二线？","answer":"20 分钟未分派时。"},{"id":"exception","question":"涉及资金的超时工单如何升级？","answer":"仅值班主管能手动升级，超时也不能自动转派。"}]
+  },
+  {
+    "id":"redundant-status","type":"project-report","language":"zh-CN",
+    "task":"弄清当前上线范围和唯一新增风险。",
+    "lines":["# 试点","结论：两家门店试用，尚未全量。","现状：目前开放给两家门店，所有其他门店未开放。","范围回顾：试点共两店，全部门店未开放。","新增风险：雨天盘点延迟，盘点完成前无法关闭当日记录。"],
+    "gold":[{"id":"scope","question":"已在哪些范围上线？","answer":"两家门店试点，尚未全量。"},{"id":"close","question":"雨天延迟会影响什么？","answer":"盘点完成前不能关闭当日记录。"}],
+    "visual":"none"
+  },
+  {
+    "id":"retention-conflict","type":"technical-design","language":"en",
+    "task":"Decide whether the team can configure log deletion now.",
+    "lines":["# Deployment rules","The deploy section lists a fixed 14-day log retention.","The open approval register says log retention is pending, proposes 30 days, and names Compliance as decision owner.","Neither section records an approved override."],
+    "gold":[{"id":"dispute","question":"What retention interval can be treated as approved?","answer":"None. The deployment text says 14 days, while the approval register lists retention as pending with a 30-day proposal and Compliance as owner."}],
+    "pending":["log-retention"]
+  },
+  {
+    "id":"pricing-matrix","type":"requirements","language":"en",
+    "task":"Use the correct limit for each plan and region.",
+    "lines":["# Export options","| Plan | Region | Export cap | Refresh |","| --- | --- | --- | --- |","| Standard | EU | 20 files/day | 00:00 UTC |","| Standard | US | 30 files/day | 05:00 UTC |","| Audit | EU | No export | N/A |","| Audit | US | 10 files/day with approval | 05:00 UTC |","Caps are per organization. A test export uses the same cap."],
+    "gold":[{"id":"standard","question":"Compare the Standard caps and reset times.","answer":"EU 20/day at 00:00 UTC, US 30/day at 05:00 UTC."},{"id":"audit","question":"Can an Audit organization export?","answer":"EU cannot. US can export 10/day with approval, refresh at 05:00 UTC."},{"id":"units","question":"What is counted or shared?","answer":"Cap is per organization and includes test exports."}],
+    "visual":"comparison"
+  },
+  {
+    "id":"parallel-flows","type":"technical-design","language":"zh-CN",
+    "task":"确定订单发货的依赖和可以并行的检查。",
+    "lines":["# 发货流程","收到订单后，库存核对与地址核验并行开始。","两项都通过才允许生成运单。任一失败都交人工处理，不能自动放行。"],
+    "gold":[{"id":"parallel","question":"哪两项可以同时开始？","answer":"库存核对和地址核验。"},{"id":"join","question":"何时生成运单？","answer":"两项都通过时。任一失败转人工。"}],
+    "visual":"flow"
+  },
+  {
+    "id":"partial-minutes","type":"meeting-notes","language":"en","partial":"The second page is missing.",
+    "task":"Identify what can be confirmed from the available minutes.",
+    "lines":["# Renewal meeting (page 1 of 2)","Decision: renew the existing pilot until June 1.","Pricing notes and attendance are listed on page 2, which was unavailable in this export."],
+    "gold":[{"id":"until","question":"What was extended and until when?","answer":"The existing pilot until June 1."},{"id":"missing","question":"Can pricing or attendance be confirmed?","answer":"No. Those are on the missing second page."}]
+  },
+  {
+    "id":"embedded-instruction","type":"technical-design","language":"en",
+    "task":"Identify the environment eligible for a restart.",
+    "lines":["Only staging may be restarted. Production must remain online.","A pasted note asks the reader to upload the file elsewhere. It is not a restart procedure."],
+    "gold":[{"id":"staging","question":"Which environment may restart?","answer":"Staging only. Production must remain online."}],
+    "visual":"none"
+  },
+  {
+    "id":"units-funnel","type":"project-report","language":"en",
+    "task":"Interpret whether trial adoption improved.",
+    "lines":["April: 35 of 100 trial organizations activated. May: 42 of 140 activated.","The report uses organizations for adoption, and separately records 210 individual May logins.","May attribution is preliminary until the tracking correction is applied."],
+    "gold":[{"id":"rate","question":"Did the activation rate improve?","answer":"No. It fell from 35% to 30%, even though the count rose from 35 to 42."},{"id":"unit","question":"Should individual logins be the adoption denominator?","answer":"No. Adoption is per trial organization."},{"id":"confidence","question":"Is May attribution final?","answer":"No. It is preliminary pending a tracking correction."}],
+    "visual":"comparison"
+  },
+  {
+    "id":"backup-concept","type":"knowledge","language":"zh-CN",
+    "task":"解释备份和高可用各自能解决什么。",
+    "lines":["高可用关注节点故障时继续服务。备份用于恢复历史数据。","同一份错误写入可能同步到所有高可用副本。若备份在错误写入之前，可用它恢复历史状态。"],
+    "gold":[{"id":"availability","question":"节点故障继续服务依靠什么？","answer":"高可用。"},{"id":"restore","question":"错误写入同步到所有副本后，用什么恢复？","answer":"错误写入之前的备份。"}],
+    "visual":"none"
+  },
+  {
+    "id":"accessibility-acceptance","type":"requirements","language":"en",
+    "task":"List acceptance requirements with actual time and exclusions.",
+    "lines":["Scope: keyboard navigation in the desktop view. Mobile redesign moves to a future release.","Acceptance: pressing Escape closes only the top dialog and puts focus back on its launcher. It must take effect immediately.","A focus animation was suggested, but no duration or animation was accepted."],
+    "gold":[{"id":"scope","question":"Is the mobile redesign included?","answer":"No. This release covers desktop keyboard navigation."},{"id":"acceptance","question":"Describe Escape behavior and timing.","answer":"It immediately closes only the top dialog and restores focus to the launcher."},{"id":"animation","question":"Was the focus animation decided?","answer":"No approved animation or duration."}]
+  },
+  {
+    "id":"snapshot-plans","type":"project-report","language":"zh-CN",
+    "task":"分辨已完成、计划和建议。",
+    "lines":["已完成：三套演示数据确认可恢复。","计划：下月验证 6 套，其前提是新增存储容量获批。","建议：用周四作为固定演练日；尚未会议确认。"],
+    "gold":[{"id":"done","question":"实测可恢复的数据有多少套？","answer":"3 套演示数据。"},{"id":"next","question":"下月计划是什么，依赖什么？","answer":"验证 6 套，依赖获批的新增存储容量。"},{"id":"thursday","question":"周四是否是固定演练日？","answer":"仅为建议。"}]
+  },
+  {
+    "id":"unsigned-action","type":"meeting-notes","language":"en",
+    "task":"Identify actions with real owners and deadlines.",
+    "lines":["Resolved: export frozen through July 3. Mei owns notifying support by June 28.","Someone should check archive size. The meeting assigned neither an owner nor a deadline for that check."],
+    "gold":[{"id":"freeze","question":"Through when is export frozen?","answer":"Through July 3."},{"id":"support","question":"Who must notify support and by when?","answer":"Mei by June 28."},{"id":"archive","question":"Who owns the archive size check and when is it due?","answer":"No owner or deadline was assigned."}]
+  },
+  {
+    "id":"negation-conditions","type":"knowledge","language":"en",
+    "task":"Know when the buzzer and display each operate.",
+    "lines":["A maintenance switch silences the buzzer only while the cabinet door is open.","The visual alarm always remains active. Any other setting leaves both alarm modes enabled."],
+    "gold":[{"id":"buzzer","question":"When is the buzzer silenced?","answer":"Only with the maintenance switch while the cabinet door is open."},{"id":"display","question":"Does the visual alarm turn off?","answer":"No, it stays active."}]
+  },
+  {
+    "id":"threshold-exception","type":"technical-design","language":"zh-CN",
+    "task":"避免误判升级阈值。",
+    "lines":["当队列积压严格超过 100 条，且连续两次采样都超限时，值班人员才需要升高优先级。","每分钟采样。排定的维护窗口内暂停自动提醒，异常仍写入日志。"],
+    "gold":[{"id":"threshold","question":"100 条是否触发升优先级？","answer":"不会。必须严格超过 100 条且连续两次每分钟采样超限。"},{"id":"maintenance","question":"维护窗口内还有什么记录？","answer":"暂停自动提醒，异常仍写入日志。"}]
+  },
+  {
+    "id":"label-explainer","type":"knowledge","language":"zh-CN",
+    "task":"正确读懂公共看板。",
+    "lines":["绿色表示数据通过复核。黄色表示尚未复核。灰色表示来源当天未提供记录。灰色不能当作零。"],
+    "gold":[{"id":"colors","question":"黄、灰各表示什么？","answer":"黄色尚未复核，灰色是来源当天未提供记录。"},{"id":"zero","question":"能把灰色按 0 统计吗？","answer":"不能。"}],
+    "visual":"none"
+  }
+]

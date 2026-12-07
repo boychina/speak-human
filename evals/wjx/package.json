@@ -1,0 +1,12 @@
+{
+  "name": "speak-human-wjx-tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "dependencies": {
+    "read-excel-file": "9.3.24"
+  }
+}

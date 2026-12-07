@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="{{lang}}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
+<title>{{title}}</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+  body { margin: 0 auto; max-width: 90rem; padding: 1rem; }
+  h1 { font-size: 1.4rem; margin-block: 0 0.75rem; }
+  [hidden] { display: none !important; }
+  .columns { display: grid; grid-template-columns: 3fr 2fr; gap: 1rem; }
+  iframe { width: 100%; height: 70vh; min-height: 24rem; border: 1px solid GrayText; box-sizing: border-box; }
+  label { display: block; }
+  label + label { margin-top: 0.85rem; }
+  textarea, input, button { font: inherit; }
+  textarea { display: block; width: 100%; box-sizing: border-box; }
+  button { padding: 0.35rem 0.7rem; margin-top: 0.85rem; }
+  #begin { place-self: start; }
+  @media (max-width: 52rem) {
+    .columns { grid-template-columns: 1fr; }
+    iframe { min-height: 16rem; height: 45vh; }
+  }
+</style>
+<body>
+<h1>{{title}}</h1>
+<p id="progress" aria-label="{{progress}}" hidden></p>
+<p id="prompt"></p>
+<form id="intro">
+  <p>{{directions}}</p>
+  <label>{{reader}} <input name="participant" required pattern="[A-Za-z0-9][A-Za-z0-9_\-]{0,31}" maxlength="32" autocomplete="off"></label>
+  <button id="start">{{start}}</button>
+  <button id="save-partial" type="button" hidden>{{savePartial}}</button>
+</form>
+<div class="columns" id="trial" hidden>
+  <iframe title="{{material}}" sandbox="allow-scripts"></iframe>
+  <button id="begin" type="button">{{begin}}</button>
+  <form id="answers" hidden>
+    <div id="questions"></div>
+    <button>{{finish}}</button>
+  </form>
+</div>
+<div id="complete" hidden>
+  <p role="status">{{completed}}</p>
+  <button id="save" type="button">{{save}}</button>
+</div>
+<script type="application/json" id="task">{{taskData}}</script>
+<script>
+  const session = JSON.parse(document.querySelector("#task").textContent);
+  const intro = document.querySelector("#intro");
+  const code = intro.elements.participant;
+  const start = document.querySelector("#start");
+  const savePartial = document.querySelector("#save-partial");
+  const progress = document.querySelector("#progress");
+  const prompt = document.querySelector("#prompt");
+  const trial = document.querySelector("#trial");
+  const frame = trial.querySelector("iframe");
+  const begin = document.querySelector("#begin");
+  const answers = document.querySelector("#answers");
+  const questions = document.querySelector("#questions");
+  const complete = document.querySelector("#complete");
+  const save = document.querySelector("#save");
+  const replies = [];
+  let task, participant, materialUrl, started, questionsOpened;
+  const elapsedSeconds = () => Math.max(1, Math.round(performance.now() - started)) / 1000;
+  function showTask() {
+    task = session.tasks[replies.length];
+    started = undefined;
+    questionsOpened = undefined;
+    progress.textContent = `${replies.length + 1} / ${session.tasks.length}`;
+    progress.hidden = !session.bundled;
+    prompt.textContent = task.prompt;
+    intro.hidden = false;
+    begin.hidden = false;
+    answers.hidden = true;
+    questions.replaceChildren();
+    if (replies.length) {
+      code.closest("label").hidden = true;
+      code.disabled = true;
+      savePartial.hidden = false;
+      start.focus();
+    }
+  }
+  showTask();
+  intro.addEventListener("submit", event => {
+    event.preventDefault();
+    if (intro.hidden) return;
+    participant ??= code.value;
+    if (materialUrl) URL.revokeObjectURL(materialUrl);
+    materialUrl = URL.createObjectURL(new Blob([task.material], { type: "text/html;charset=utf-8" }));
+    frame.addEventListener("load", () => {
+      started = performance.now();
+      trial.hidden = false;
+      frame.focus();
+    }, { once: true });
+    frame.src = materialUrl;
+    intro.hidden = true;
+  });
+  begin.addEventListener("click", () => {
+    if (started === undefined || questionsOpened !== undefined) return;
+    questionsOpened = elapsedSeconds();
+    for (const { id, question } of task.questions) {
+      const label = document.createElement("label");
+      const field = document.createElement("textarea");
+      field.name = id;
+      field.rows = 3;
+      field.maxLength = 8000;
+      label.append(question, field);
+      questions.append(label);
+    }
+    begin.hidden = true;
+    answers.hidden = false;
+    answers.querySelector("textarea").focus();
+  });
+  function download() {
+    const data = session.bundled ? { replies } : replies[0];
+    const file = new Blob([JSON.stringify(data, null, 2) + "\n"], { type: "application/json" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    const filename = session.bundled ? [session.group, participant] : [session.group, task.caseId, participant];
+    link.download = filename.join("-") + ".json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  answers.addEventListener("submit", event => {
+    event.preventDefault();
+    if (questionsOpened === undefined || trial.hidden) return;
+    const seconds = elapsedSeconds();
+    const fields = new FormData(answers);
+    replies.push({
+      studyId: session.studyId, caseId: task.caseId, group: session.group, participant, seconds,
+      initialReadingSeconds: questionsOpened,
+      answers: Object.fromEntries(task.questions.map(({ id }) => [id, fields.get(id).trim()])),
+    });
+    trial.hidden = true;
+    if (replies.length < session.tasks.length) {
+      showTask();
+      return;
+    }
+    prompt.hidden = true;
+    complete.hidden = false;
+    save.focus();
+    download();
+  });
+  save.addEventListener("click", download);
+  savePartial.addEventListener("click", download);
+</script>
+</body>
+</html>

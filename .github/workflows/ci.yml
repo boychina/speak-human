@@ -6,6 +6,22 @@ permissions:
   contents: read
 
 jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.62.1
+      - run: npx --no-install playwright install --with-deps chromium webkit
+      - run: node evals/browser-check.mjs
+      - name: Verify Markdown evidence links
+        run: |
+          sudo apt-get install -y pandoc
+          node evals/markdown-check.mjs
+
   verify:
     runs-on: ubuntu-latest
     strategy:
@@ -24,3 +40,9 @@ jobs:
           cmp .example-output/report.html examples/after.html
           cmp .example-output/report.md examples/after.md
           cmp .example-output/evidence.md examples/evidence.md
+      - name: Reproduce the requirements clarification example
+        run: |
+          node scripts/render.mjs examples/requirements/model.json --source examples/requirements/before.md --out .example-output/requirements
+          cmp .example-output/requirements/report.html examples/requirements/report.html
+          cmp .example-output/requirements/report.md examples/requirements/report.md
+          cmp .example-output/requirements/evidence.md examples/requirements/evidence.md
