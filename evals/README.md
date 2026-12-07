@@ -43,6 +43,8 @@ node evals/pilot.mjs /path/to/new-short-pilot --materials evals/independent-mate
 
 Each participant gets one group folder containing three or four tasks in the same language. The 20-case corpus is divided into six sets. Each set has three group folders with the same cases and questions. The groups rotate both the case order and which case uses each material version. All 20 cases still appear once in each arm across the 18 folders.
 
+Give the participant their group's `index.html`. It contains the whole packet and works on its own in Chrome. They enter their anonymous code once and download one JSON file after the last task. Between tasks, readers can save the completed tasks if they need to leave early. The organiser can put full packet files, partial packet files and individual task replies in the same collection folder for that study. Identical completed tasks in multiple exports are counted once.
+
 Use `study.json` → `blocks` to find the three groups for each set and their language. Assign each participant one group and distribute readers evenly among the three groups in each set. Full corpus matching needs a reply to every task across all 18 groups. One complete return per group meets that coverage threshold. The number of readers and the uncertainty of the estimates still matter for interpreting the study. The same collection and scoring commands apply. The short and standard distributions have separate study IDs and packet fingerprints.
 
 The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.

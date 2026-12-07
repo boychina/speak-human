@@ -153,6 +153,18 @@ async function readJson(path) {
   }
 }
 
+function expandReplyFile(file) {
+  if (!Object.hasOwn(file ?? {}, "replies")) return [file];
+  const { replies } = file;
+  if (!Array.isArray(replies) || !replies.length) throw Error("Reply packet requires at least one completed task");
+  const first = replies[0];
+  if (!first || !replies.every(reply => reply && reply.studyId === first.studyId &&
+      reply.group === first.group && reply.participant === first.participant)) {
+    throw Error("Reply packet must contain one reader, group and study");
+  }
+  return replies;
+}
+
 async function main() {
   const [command, manifest, responsesDir, gradingPath, ...extra] = process.argv.slice(2);
   if (!["collect", "score"].includes(command) || !manifest || !responsesDir || !gradingPath || extra.length) {
@@ -160,7 +172,7 @@ async function main() {
   }
   const [cases, study, files] = await Promise.all([loadCorpus(), readJson(manifest), readdir(responsesDir, { withFileTypes: true })]);
   const paths = files.filter(entry => entry.isFile() && entry.name.endsWith(".json")).map(entry => join(responsesDir, entry.name));
-  const responses = await Promise.all(paths.map(readJson));
+  const responses = (await Promise.all(paths.map(readJson))).flatMap(expandReplyFile);
   if (command === "collect") {
     const grading = prepareGrading(cases, study, responses);
     await writeFile(gradingPath, JSON.stringify(grading, null, 2) + "\n", { flag: "wx" });

@@ -83,10 +83,8 @@ async function verifyPrint(page, url) {
   assert.equal(state.after, state.before, "printing must restore the reader's disclosure state");
 }
 
-async function verifyTask(page, { url, condition, studyId, group, caseId }) {
-  await page.goto(url);
-  await page.locator("#intro input").fill("synthetic-browser-check");
-  await page.locator("#intro button").click();
+async function fillTask(page, condition) {
+  await page.locator("#start").click();
   const frame = page.frameLocator("iframe");
   if (condition === "C") {
     const link = frame.locator("a.ref").first();
@@ -105,20 +103,59 @@ async function verifyTask(page, { url, condition, studyId, group, caseId }) {
   await page.locator("#begin").click();
   assert.equal(await page.locator("#answers").isVisible(), true);
   await page.locator("#answers textarea").first().fill("synthetic answer");
+}
+
+async function downloadFrom(page, selector) {
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.locator("#answers button").click(),
+    page.locator(selector).click(),
   ]);
-  const reply = JSON.parse(await readFile(await download.path(), "utf8"));
-  assert.equal(reply.studyId, studyId);
-  assert.equal(reply.group, group);
-  assert.equal(reply.caseId, caseId);
+  return JSON.parse(await readFile(await download.path(), "utf8"));
+}
+
+function verifyReply(reply, task) {
+  assert.equal(reply.studyId, task.studyId);
+  assert.equal(reply.group, task.group);
+  assert.equal(reply.caseId, task.caseId);
   assert.equal(reply.participant, "synthetic-browser-check");
   assert.ok(reply.initialReadingSeconds > 0 && reply.initialReadingSeconds <= reply.seconds);
   assert.ok(Object.values(reply.answers).includes("synthetic answer"));
 }
 
-async function checkBrowser(name, reports, tasks) {
+async function verifyTask(page, task) {
+  await page.goto(task.url);
+  await page.locator("#intro input").fill("synthetic-browser-check");
+  await fillTask(page, task.condition);
+  verifyReply(await downloadFrom(page, "#answers button"), task);
+}
+
+async function verifyPacket(page, { url, tasks }) {
+  await page.goto(url);
+  await page.locator("#intro input").fill("synthetic-browser-check");
+  const received = [];
+  const recordDownload = download => received.push(download.suggestedFilename());
+  page.on("download", recordDownload);
+  try {
+    for (const [index, task] of tasks.entries()) {
+      assert.equal(await page.locator("#progress").innerText(), `${index + 1} / ${tasks.length}`);
+      assert.equal(await page.locator("#intro input").isVisible(), index === 0);
+      await fillTask(page, task.condition);
+      if (index === tasks.length - 1) break;
+      await page.locator("#answers button").click();
+      assert.equal(await page.locator("#complete").isVisible(), false);
+    }
+    assert.equal(received.length, 0);
+    const full = await downloadFrom(page, "#answers button");
+    assert.equal(received.length, 1);
+    assert.equal(full.replies.length, tasks.length);
+    full.replies.forEach((reply, index) => verifyReply(reply, tasks[index]));
+    assert.deepEqual(await downloadFrom(page, "#save"), full);
+  } finally {
+    page.off("download", recordDownload);
+  }
+}
+
+async function checkBrowser(name, reports, tasks, packet) {
   const browser = await engines[name]();
   try {
     for (const width of [320, 1280]) {
@@ -145,13 +182,14 @@ async function checkBrowser(name, reports, tasks) {
         for (const task of tasks) {
           await verifyTask(page, task);
         }
+        await verifyPacket(page, packet);
         if (width === 1280 && name !== "webkit") {
           await verifyPrint(page, reports[0].url);
           console.log(`${name}: A4 printing expanded disclosures and restored the open section`);
         }
         assert.deepEqual(requests, [], `${name} ${width}px made a network request`);
         assert.deepEqual(pageErrors, [], `${name} ${width}px had a page error`);
-        console.log(`${name} ${width}px: ${reports.length} offline reports and ${tasks.length} timed reader tasks passed`);
+        console.log(`${name} ${width}px: ${reports.length} offline reports, ${tasks.length} timed tasks and one short packet passed`);
       } finally {
         await context.close();
       }
@@ -186,7 +224,15 @@ async function main() {
       const url = pathToFileURL(join(study, "reader-packets", row.group, folder, "task.html")).href;
       return { ...row, studyId, url };
     });
-    for (const name of engine ? [engine] : ["chromium", "webkit"]) await checkBrowser(name, reports, tasks);
+    const short = join(out, "short");
+    await preparePilot(short, { short: true });
+    const shortStudy = JSON.parse(await readFile(join(short, "study.json"), "utf8"));
+    const packetGroup = shortStudy.blocks.find(block => block.language === "zh-CN").groups[0];
+    const packet = {
+      url: pathToFileURL(join(short, "reader-packets", packetGroup, "index.html")).href,
+      tasks: shortStudy.assignments.filter(row => row.group === packetGroup).map(row => ({ ...row, studyId: shortStudy.studyId })),
+    };
+    for (const name of engine ? [engine] : ["chromium", "webkit"]) await checkBrowser(name, reports, tasks, packet);
   } finally {
     await rm(out, { recursive: true, force: true });
   }

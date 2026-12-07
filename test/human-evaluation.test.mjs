@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -23,6 +24,40 @@ const responses = assignments.map((assignment, i) => ({
   answers: { threshold: "two consecutive samples", approval: "", content: "preserved" },
 }));
 
+test("CLI collects packet exports alongside earlier individual replies without double-counting", async () => {
+  const root = await mkdtemp(join(tmpdir(), "speak-human-reply-packet-"));
+  try {
+    const manifest = join(root, "study.json");
+    const directory = join(root, "replies");
+    const grades = join(root, "grades.json");
+    await mkdir(directory);
+    const extraCase = cases.find(fixture => fixture.id === "weekly-progress");
+    const first = responses[0];
+    const extra = { ...first, caseId: extraCase.id, answers: Object.fromEntries(extraCase.gold.map(item => [item.id, ""])) };
+    const extendedStudy = { ...study, assignments: [...assignments, { ...assignments[0], order: 2, caseId: extraCase.id }] };
+    await writeFile(manifest, JSON.stringify(extendedStudy));
+    const packet = join(directory, "packet.json");
+    await writeFile(packet, JSON.stringify({ replies: [first, extra] }));
+    await writeFile(join(directory, "individual.json"), JSON.stringify(first));
+    const run = command => JSON.parse(execFileSync(process.execPath, [
+      "evals/human.mjs", command, manifest, directory, grades,
+    ], { cwd: new URL("../", import.meta.url), encoding: "utf8" }));
+    assert.equal(run("collect").duplicateCopies, 1);
+    const grading = JSON.parse(await readFile(grades, "utf8"));
+    assert.equal(grading.replies.length, 2);
+    for (const reply of grading.replies) reply.correctAnswers = [];
+    await writeFile(grades, JSON.stringify(grading));
+    const result = run("score");
+    assert.equal(result.study.duplicateCopies, 1);
+    assert.equal(result.study.readers, 1);
+
+    await writeFile(packet, JSON.stringify({ replies: [first, responses[1]] }));
+    assert.throws(() => run("score"), /one reader, group and study/u);
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
+
 test("distribution-ready tasks keep the grading key and arm outside reader HTML", async () => {
   const root = await mkdtemp(join(tmpdir(), "speak-human-study-"));
   try {
@@ -36,10 +71,12 @@ test("distribution-ready tasks keep the grading key and arm outside reader HTML"
     const html = await readFile(join(dir, "reader-packets", row.group, `${ordinal}-${row.caseId}`, "task.html"), "utf8");
     assert.match(html, /<iframe[^>]*sandbox="allow-scripts"/);
     assert.match(html, new RegExp(manifest.studyId));
-    const task = JSON.parse(html.match(/<script type="application\/json" id="task">([^]*?)<\/script>/u)[1]);
-    const material = JSON.parse(html.match(/<script type="application\/json" id="material">([^]*?)<\/script>/u)[1]);
-    assert.equal(material, await readFile(join(dir, "reader-packets", row.group, `${ordinal}-${row.caseId}`, "read.html"), "utf8"));
-    assert.deepEqual(Object.keys(task).sort(), ["caseId", "group", "questions", "studyId"].sort());
+    const session = JSON.parse(html.match(/<script type="application\/json" id="task">([^]*?)<\/script>/u)[1]);
+    assert.equal(session.bundled, false);
+    assert.equal(session.tasks.length, 1);
+    const [task] = session.tasks;
+    assert.equal(task.material, await readFile(join(dir, "reader-packets", row.group, `${ordinal}-${row.caseId}`, "read.html"), "utf8"));
+    assert.deepEqual(Object.keys(task).sort(), ["caseId", "material", "prompt", "questions"]);
     assert.ok(task.questions.every(q => Object.keys(q).length === 2 && !Object.hasOwn(q, "answer")));
     const guide = await readFile(join(dir, "reader-packets", row.group, "index.html"), "utf8");
     assert.match(guide, /task\.html/);

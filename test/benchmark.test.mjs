@@ -193,6 +193,14 @@ test("short pilot reduces each reader's workload and keeps every case in the thr
         assert.deepEqual(rows.map(row => row.caseId).sort(), caseIds);
         assert.equal(new Set(rows.map(row => row.condition)).size, 3);
         assert.ok(rows.every(row => byCase.get(row.caseId).language === block.language));
+        const guide = await readFile(join(directory, "reader-packets", rows[0].group, "index.html"), "utf8");
+        const embedded = JSON.parse(guide.match(/<script type="application\/json" id="task">([^]*?)<\/script>/u)?.[1] ?? "null");
+        assert.ok(embedded?.bundled);
+        assert.equal(embedded.studyId, study.studyId);
+        assert.equal(embedded.group, rows[0].group);
+        assert.deepEqual(embedded.tasks.map(task => task.caseId), rows.map(row => row.caseId));
+        assert.ok(embedded.tasks.every(task => task.material.startsWith("<!doctype html>") &&
+          task.questions.every(question => !Object.hasOwn(question, "answer"))));
       }
       for (const caseId of caseIds) {
         assert.equal(new Set(variants.flat().filter(row => row.caseId === caseId).map(row => row.order)).size, 3);

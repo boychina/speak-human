@@ -7,7 +7,7 @@ import { renderHtml, validate } from "../scripts/core.mjs";
 import { countReadingUnits, readingBudget } from "../scripts/reading-budget.mjs";
 import { corpusDigest, loadCorpus, sourceFor } from "./benchmark.mjs";
 import { regressionCases } from "./regression.mjs";
-import { readerGuide, renderReadingTask, taskTiming } from "./reading-task.mjs";
+import { readerGuide, renderReadingPacket, renderReadingTask, taskTiming } from "./reading-task.mjs";
 
 const conditions = ["A", "B", "C"];
 const maxShortTasks = 4;
@@ -126,6 +126,7 @@ export async function preparePilot(directory, { materials, short = false } = {})
   for (const [groupIndex, trials] of trialGroups.entries()) {
     const group = groupName(groupIndex);
     const path = join(groups, group);
+    const entries = [];
     await mkdir(path);
     for (const [order, { index, condition }] of trials.entries()) {
       const { fixture } = cases[index];
@@ -134,6 +135,7 @@ export async function preparePilot(directory, { materials, short = false } = {})
       const questions = fixture.gold.map(({ id, question }) => ({ id, question }));
       await mkdir(packet);
       const content = documents[index][condition];
+      entries.push({ fixture, text: content, isReport: condition === "C" });
       const document = condition === "C" ? "read.html" : "read.md";
       const task = renderReadingTask(taskTemplate, fixture, { group, studyId, text: content, isReport: condition === "C" });
       const questionFile = JSON.stringify({
@@ -148,8 +150,9 @@ export async function preparePilot(directory, { materials, short = false } = {})
       ]);
       assignments.push({ group, order: order + 1, caseId: fixture.id, condition });
     }
-    const guide = readerGuide(assignments.filter(row => row.group === group));
-    packetContent.update(JSON.stringify(["guide", group, guide]));
+    const guide = short ? renderReadingPacket(taskTemplate, entries, { group, studyId }) :
+      readerGuide(assignments.filter(row => row.group === group));
+    packetContent.update(JSON.stringify(["guide", group, guide.replaceAll(studyId, "{studyId}")]));
     await writeFile(join(path, "index.html"), guide, { flag: "wx" });
   }
 
