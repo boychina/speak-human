@@ -37,6 +37,10 @@ The `study` comparisons use only cases with responses from all three arms. Time 
 
 With at least two matched cases, `study.caseSensitivity` reports both differences again after dropping each matched case in turn. Use the recalculations to see whether the direction or size of an estimated effect depends on an individual case. Read them alongside the participant counts and coverage. An empty list means fewer than two cases were matched.
 
+## 问卷星短版试测
+
+三份导入文本使用权限评审和恢复演练两份合成材料。每位参与者只看一个版本，三版使用相同的九道单选题和一道选填题。前七题计分，问卷星的总提交耗时用于文字材料的探索性比较。[导入、发放及答案](wjx/组织者说明.txt)
+
 ## Observation format
 
 Human run:
