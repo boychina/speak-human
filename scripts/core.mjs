@@ -4,6 +4,17 @@ import { evidenceRefs, statusLabel, validateReaderV2, visibleWarning } from "./r
 import { diagramRelations, diagramTable } from "./diagram-content.mjs";
 
 const reportScript = `(() => {
+  const backToReading = document.createElement("a");
+  backToReading.className = "evidence-return";
+  backToReading.textContent = document.documentElement.lang === "zh-CN" ? "回到刚才的位置" : "Back to reading";
+  const opaqueBlob = location.protocol === "blob:" && self.origin === "null";
+
+  function restoreReference(reference) {
+    reference.scrollIntoView({ block: "center", inline: "nearest" });
+    reference.focus({ preventScroll: true });
+    backToReading.remove();
+  }
+
   function reveal(hash) {
     if (!hash.startsWith("#src-")) return;
     const target = document.getElementById(hash.slice(1));
@@ -17,10 +28,20 @@ const reportScript = `(() => {
   document.addEventListener("click", event => {
     if (event.defaultPrevented || event.button !== 0 ||
       event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = event.target.closest?.("a.ref");
+    const link = event.target.closest?.("a.ref, a.evidence-return");
     if (!link) return;
+    if (link === backToReading) {
+      if (opaqueBlob) {
+        event.preventDefault();
+        restoreReference(document.getElementById(link.hash.slice(1)));
+      }
+      return;
+    }
     const target = reveal(link.hash);
-    if (target && location.protocol === "blob:" && self.origin === "null") {
+    if (!target) return;
+    backToReading.href = "#" + link.id;
+    target.firstElementChild.after(backToReading);
+    if (opaqueBlob) {
       // An opaque sandbox cannot navigate to a fragment of its blob URL.
       event.preventDefault();
       target.tabIndex = -1;
@@ -32,6 +53,10 @@ const reportScript = `(() => {
   function followHash() {
     const target = reveal(location.hash);
     if (target) requestAnimationFrame(() => target.scrollIntoView());
+    if (location.hash.startsWith("#ref-")) {
+      const reference = document.getElementById(location.hash.slice(1));
+      if (reference?.matches("a.ref")) requestAnimationFrame(() => restoreReference(reference));
+    }
   }
 
   window.addEventListener("hashchange", followHash);
@@ -248,7 +273,8 @@ function readerLabels(m){
 function sourceRefs(m,html){
  const ns=new Map(m.anchors.map((a,i)=>[a.id,i+1]));
  const sourceLabel = m.version === 2 && m.language === "zh-CN" ? "原文依据" : "Source";
- return r=>r.map(id=>html?`<a class="ref" aria-label="${sourceLabel} ${ns.get(id)}" href="#src-${id}">${ns.get(id)}</a>`:`[${ns.get(id)}](evidence.md#src-${id})`).join(html?" ":"·");
+ let reference = 0;
+ return r=>r.map(id=>html?`<a class="ref" id="ref-${++reference}" aria-label="${sourceLabel} ${ns.get(id)}" href="#src-${id}">${ns.get(id)}</a>`:`[${ns.get(id)}](evidence.md#src-${id})`).join(html?" ":"·");
 }
 
 function decisionFirst(model) {

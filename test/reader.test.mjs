@@ -40,14 +40,18 @@ test("evidence navigation opens collapsed quotes on click and direct links", () 
   const listeners = new Map();
   const disclosure = { open: false };
   let scrolled = false;
+  let returnLink;
   const quote = {
     matches: selector => selector === "ol.evidence > li",
     closest: () => disclosure,
+    firstElementChild: { after: link => { returnLink = link; } },
     scrollIntoView: () => { scrolled = true; },
   };
   const location = { hash: "#src-purpose" };
   runInNewContext(script, {
     document: {
+      documentElement: { lang: "zh-CN" },
+      createElement: () => ({}),
       getElementById: id => id === "src-purpose" ? quote : null,
       addEventListener: (type, handler) => listeners.set(type, handler),
     },
@@ -59,11 +63,12 @@ test("evidence navigation opens collapsed quotes on click and direct links", () 
   assert.equal(scrolled, true);
 
   disclosure.open = false;
-  const event = { button: 0, target: { closest: () => ({ hash: "#src-purpose" }) } };
+  const event = { button: 0, target: { closest: () => ({ id: "ref-1", hash: "#src-purpose" }) } };
   listeners.get("click")({ ...event, metaKey: true });
   assert.equal(disclosure.open, false);
   listeners.get("click")(event);
   assert.equal(disclosure.open, true);
+  assert.equal(returnLink.href, "#ref-1");
 
   disclosure.open = false;
   location.hash = "#src-missing";
@@ -78,6 +83,8 @@ test("printing reveals all disclosures and restores the reader's previous open s
   const listeners = new Map();
   runInNewContext(script, {
     document: {
+      documentElement: { lang: "zh-CN" },
+      createElement: () => ({}),
       addEventListener() {},
       querySelectorAll(selector) {
         assert.equal(selector, "main details:not([open])");

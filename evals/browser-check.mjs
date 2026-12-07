@@ -97,11 +97,21 @@ async function verifyReport(page, { url, model }, description, touch) {
     await link.click();
   }
   await waitForEvidence(page, hash);
+  const back = page.locator(hash + " .evidence-return");
+  if (touch) await back.tap();
+  else await back.click();
+  await page.waitForFunction(() => document.activeElement?.matches("main .lede a.ref"));
+  assert.equal(await link.evaluate(element => element === document.activeElement), true, description);
+  assert.ok(await link.evaluate(element => {
+    const box = element.getBoundingClientRect();
+    return box.bottom > 0 && box.top < innerHeight;
+  }), description + ": the original reference must be in view after returning");
 
   await page.goto("about:blank");
   const direct = initial.references.at(-1).hash;
   await page.goto(url + direct);
   await waitForEvidence(page, direct);
+  assert.equal(await page.locator(".evidence-return").count(), 0, description + ": direct links have no reading position to return to");
 }
 
 async function verifyPrint(page, url) {
@@ -135,6 +145,8 @@ async function fillTask(page, condition) {
       const box = node.getBoundingClientRect();
       return node.closest("details").open && box.top < innerHeight && box.bottom > 0;
     }));
+    await target.locator(".evidence-return").click();
+    assert.ok(await link.evaluate(element => element === document.activeElement));
   } else {
     assert.ok((await frame.locator("pre").innerText()).trim().length > 0);
   }
