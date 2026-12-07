@@ -254,6 +254,10 @@ async function prepareLayoutSample(fixtures, out) {
   return { id: "layout", url: pathToFileURL(join(directory, "report.html")).href, model };
 }
 
+function trialDirectory(study, { group, order, caseId }) {
+  return join(study, "reader-packets", group, `${String(order).padStart(2, "0")}-${caseId}`);
+}
+
 async function main() {
   const [engine, ...extra] = process.argv.slice(2);
   if (extra.length || (engine && !Object.hasOwn(engines, engine))) {
@@ -278,15 +282,23 @@ async function main() {
       prepareLayoutSample(fixtures, out),
     ]);
     const study = join(out, "study");
-    await preparePilot(study);
+    const materials = new URL("./independent-materials.json", import.meta.url);
+    await preparePilot(study, { materials });
     const { studyId, assignments } = JSON.parse(await readFile(join(study, "study.json"), "utf8"));
+    const { cases: independentCases } = JSON.parse(await readFile(materials, "utf8"));
+    for (const row of assignments.filter(assignment => assignment.condition === "C")) {
+      reports.push({
+        id: `study/${row.caseId}`,
+        url: pathToFileURL(join(trialDirectory(study, row), "read.html")).href,
+        model: independentCases[row.caseId].model,
+      });
+    }
     const tasks = assignments.filter(row => row.caseId === "account-clarification").map(row => {
-      const folder = `${String(row.order).padStart(2, "0")}-${row.caseId}`;
-      const url = pathToFileURL(join(study, "reader-packets", row.group, folder, "task.html")).href;
+      const url = pathToFileURL(join(trialDirectory(study, row), "task.html")).href;
       return { ...row, studyId, url };
     });
     const short = join(out, "short");
-    await preparePilot(short, { short: true });
+    await preparePilot(short, { materials, short: true });
     const shortStudy = JSON.parse(await readFile(join(short, "study.json"), "utf8"));
     const packetGroup = shortStudy.blocks.find(block => block.language === "zh-CN").groups[0];
     const packet = {
