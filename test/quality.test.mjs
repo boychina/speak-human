@@ -28,6 +28,17 @@ test("budget counts visible document metadata, warnings and each bar unit", () =
   assert.equal(readingBudget(m).main, baseline + 16);
 });
 
+test("v1 detailed reports count only the metadata they display", () => {
+  const m = makeModel();
+  m.mode = "detailed";
+  const original = readingBudget(m);
+  m.modeReason = "这段文字只在新版报告中使用";
+  const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
+  assert.doesNotMatch(renderHtml(m, template), /这段文字只在新版报告中使用/u);
+  assert.doesNotMatch(renderMarkdown(m), /这段文字只在新版报告中使用/u);
+  assert.deepEqual(readingBudget(m), original);
+});
+
 test("exact repetition identifies prose and figure paths without merging different numbers", () => {
   const m = makeModel();
   m.diagrams[0].nodes[0].label = "生产不受影响！";
@@ -48,6 +59,20 @@ test("a repeated conclusion and a comparison cell trigger rejection", () => {
   m.diagrams[0].rows.push({ cells: ["生产", m.diagrams[0].rows[0].cells[1]], refs: ["prod"] });
   m.keyPoints[0].text = "数据见表";
   assert.ok(!validate(m, source).some(e => e.includes("repeats")), "reused data cells within one table are allowed");
+});
+
+test("rendered diagram labels preserve whole words and are counted as single fields", () => {
+  const m = makeModel();
+  m.language = "en";
+  const label = "Retention threshold";
+  m.diagrams[0].nodes[0].label = label;
+  const template = readFileSync(new URL("../templates/report.html", import.meta.url), "utf8");
+  assert.deepEqual(validate(m, source), []);
+  const html = renderHtml(m, template);
+  assert.match(html, /<foreignObject[^>]*><div class="diagram-node-label" data-reader-text>Retention threshold<\/div><\/foreignObject>/u);
+  assert.match(html, /<h1 data-reader-text>/u);
+  assert.match(html, /<section class="level" data-reader-quick>/u);
+  assert.match(renderEvidence(m), /Retention threshold/u);
 });
 
 function makeV2() {
@@ -147,7 +172,7 @@ test("v2 output labels proposals, plans and conflicts and links both source posi
   }
   assert.match(html, /<span class="tag tag-plan">计划<\/span>/);
   assert.match(html, /<span class="tag tag-proposal">建议<\/span>/);
-  assert.match(html, /<div class="decision-fields"><span><b>原文建议（未定）<\/b>：保留现状<\/span> <span><b>拍板人<\/b>：产品<\/span><\/div>/);
+  assert.match(html, /<div class="decision-fields"><span><b>原文建议（未定）<\/b>：<span data-reader-text>保留现状<\/span><\/span> <span><b>拍板人<\/b>：<span data-reader-text>产品<\/span><\/span><\/div>/);
   assert.match(markdown, /\*\*原文建议（未定）\*\*：保留现状 · \*\*拍板人\*\*：产品/);
 
   m.language = "en";
@@ -348,7 +373,7 @@ test("bars keep readable values, per-item evidence and finite proportional marks
   assert.deepEqual(widths(html), [100, 50]);
   assert.match(html, /class="bar-chart"/u);
   assert.match(html, /<svg[^>]*aria-hidden="true"/u);
-  assert.match(html, new RegExp(`<span>${label}</span><span class="bar-value">[^<]*${unit} [^]*?href="#src-${first.id}"`, "u"));
+  assert.match(html, new RegExp(`<span data-reader-text>${label}</span><span class="bar-value">[^]*?<span data-reader-text>${unit}</span> [^]*?href="#src-${first.id}"`, "u"));
   assert.doesNotMatch(html, /width="Infinity"|<text[^>]*>/u);
   assert.match(renderMarkdown(m), new RegExp(`evidence\\.md#src-${second.id}`, "u"));
   const appendix = renderEvidence(m);
@@ -388,7 +413,7 @@ test("crossing arrows with the same label centre retain readable, traceable cond
   const markers = [...svg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)"/gu)];
   assert.equal(markers.length, 2);
   assert.ok(Math.hypot(markers[0][1] - markers[1][1], markers[0][2] - markers[1][2]) > 18);
-  assert.match(html, /<ol class="edge-labels"><li>用户无需额外操作 [^]*?#src-personal[^]*?<\/li><li>由服务负责人办理 [^]*?#src-service/u);
+  assert.match(html, /<ol class="edge-labels"><li><span data-reader-text>用户无需额外操作<\/span> [^]*?#src-personal[^]*?<\/li><li><span data-reader-text>由服务负责人办理<\/span> [^]*?#src-service/u);
   assert.match(renderMarkdown(m), /用户无需额外操作[^]*由服务负责人办理/u);
 
   const [, , manual, automatic] = m.diagrams[0].nodes;
@@ -425,7 +450,7 @@ test("edge labels that would cover a node move to a numbered condition with its 
   assert.doesNotMatch(svg, /由服务负责人办理/u);
   assert.match(svg, /<path d="M229 62 L251 62"[^>]*marker-end="url\(#arrow-0\)"\/>/u);
   assert.match(svg, /<circle cx="240" cy="48"[^>]*\/>.*>1<\/text>/u);
-  assert.match(html, /<ol class="edge-labels"><li>由服务负责人办理 [^]*?#src-service[^]*?<\/li><\/ol>/u);
+  assert.match(html, /<ol class="edge-labels"><li><span data-reader-text>由服务负责人办理<\/span> [^]*?#src-service[^]*?<\/li><\/ol>/u);
   assert.match(renderMarkdown(m), /由服务负责人办理/u);
   assert.match(renderEvidence(m), /由服务负责人办理/u);
 

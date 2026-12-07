@@ -9,7 +9,7 @@ export function countReadingUnits(text, language) {
 
 // Authored text shown in the default report. Count the fuller representation
 // when formats differ, such as one unit per bar in HTML.
-function visibleText(model) {
+export function readingEntries(model) {
   const entries = [];
   const add = (path, text, options = {}) => {
     entries.push({ path, text, ...options });
@@ -18,7 +18,7 @@ function visibleText(model) {
 
   add("title", model.title);
   add("source.name", model.source?.name);
-  if (model.mode === "detailed") add("modeReason", model.modeReason);
+  if (model.version === 2 && model.mode === "detailed") add("modeReason", model.modeReason);
   const { sourceNote, auditNote, auditNotePath = "audit.notes[0]" } = visibleWarning(model);
   add("source.note", sourceNote);
   add(auditNotePath, auditNote);
@@ -71,7 +71,7 @@ function budgetLimits(model) {
   return detailed ? { quickLimit: 240, mainLimit: 1500, itemLimit: 120 } : { quickLimit: 150, mainLimit: 600, itemLimit: 65 };
 }
 
-export function readingBudget(model, entries = visibleText(model)) {
+export function readingBudget(model, entries = readingEntries(model)) {
   const english = model.language === "en";
   const total = entries.reduce(({ quick, main }, entry) => {
     const length = countReadingUnits(entry.text, model.language);
@@ -86,7 +86,7 @@ function exactText(text) {
 
 export function brevityErrors(model) {
   const errors = [];
-  const entries = visibleText(model);
+  const entries = readingEntries(model);
   const budget = readingBudget(model, entries);
   const detailed = model.mode === "detailed";
   if (model.mode !== undefined && !["brief", "detailed"].includes(model.mode)) errors.push("mode: expected brief or detailed");

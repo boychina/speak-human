@@ -146,6 +146,8 @@ function edgeLabelCoversNode({ edge, labelX, labelY }, nodeCenters) {
     Math.abs(labelX - x) < 104 + halfWidth && labelY - 12 < y + 27 && labelY + 4 > y - 27);
 }
 
+const readerText = value => `<span data-reader-text>${escapeHtml(value)}</span>`;
+
 function svgDiagram(d,index){
   const h=escapeHtml;
   const minCol=Math.min(...d.nodes.map(n=>n.col)),minRow=Math.min(...d.nodes.map(n=>n.row)),cols=Math.max(...d.nodes.map(n=>n.col))-minCol+1,rows=Math.max(...d.nodes.map(n=>n.row))-minRow+1,w=cols*230+20,hh=rows*105+20;
@@ -212,10 +214,18 @@ function svgDiagram(d,index){
       const { x, y, number } = callout;
       return `${path}<circle cx="${x}" cy="${y}" r="9" fill="var(--bg)" stroke="currentColor"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" fill="currentColor">${number}</text>`;
     }
-    const label = edge.label ? `<text x="${labelX}" y="${labelY}" text-anchor="middle" font-size="12" fill="currentColor" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${h(edge.label)}</text>` : "";
+    const label = edge.label ? `<text x="${labelX}" y="${labelY}" text-anchor="middle" font-size="12" fill="currentColor" stroke="var(--bg)" stroke-width="3" paint-order="stroke" data-reader-text>${h(edge.label)}</text>` : "";
     return path + label;
   }).join("");
-  const nodes=d.nodes.map(n=>{const p=pos(n),chars=Array.from(n.label),chunks=[];while(chars.length)chunks.push(chars.splice(0,12).join(""));return `<rect x="${p.x-104}" y="${p.y-27}" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/>${chunks.map((s,i)=>`<text x="${p.x}" y="${p.y+5+(i-(chunks.length-1)/2)*17}" font-size="15" fill="currentColor" text-anchor="middle">${h(s)}</text>`).join("")}`}).join("");
+  const nodes = d.nodes.map(node => {
+    const { x, y } = pos(node);
+    const box = `<rect x="${x - 104}" y="${y - 27}" width="208" height="54" rx="8" fill="var(--panel)" stroke="var(--border)"/>`;
+    const label = h(node.label);
+    const text = Array.from(node.label).length > 12 ?
+      `<foreignObject x="${x - 94}" y="${y - 27}" width="188" height="54"><div class="diagram-node-label" data-reader-text>${label}</div></foreignObject>` :
+      `<text x="${x}" y="${y + 5}" font-size="15" fill="currentColor" text-anchor="middle" data-reader-text>${label}</text>`;
+    return box + text;
+  }).join("");
   const svg = `<svg viewBox="0 0 ${w} ${hh}" style="--diagram-width:${w}px" role="img" aria-label="${h(d.title)}"><title>${h(d.title)}</title><defs><marker id="${marker}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" fill="#64748b"/></marker></defs>${edges}${nodes}</svg>`;
   return { svg, numberedEdges };
 }
@@ -224,8 +234,8 @@ function renderBars(diagram, refs) {
   const max = Math.max(...diagram.items.map(item => item.value));
   const rows = diagram.items.map(item => {
     const width = max === 0 ? 0 : 100 * (item.value / max);
-    const value = `${escapeHtml(item.value)} ${escapeHtml(diagram.unit)} ${refs(item.refs)}`;
-    return `<li><span>${escapeHtml(item.label)}</span><span class="bar-value">${value}</span><svg aria-hidden="true" focusable="false" viewBox="0 0 100 1" preserveAspectRatio="none"><rect width="${width}" height="1" fill="currentColor"/></svg></li>`;
+    const value = `${readerText(item.value)} ${readerText(diagram.unit)} ${refs(item.refs)}`;
+    return `<li>${readerText(item.label)}<span class="bar-value">${value}</span><svg aria-hidden="true" focusable="false" viewBox="0 0 100 1" preserveAspectRatio="none"><rect width="${width}" height="1" fill="currentColor"/></svg></li>`;
   });
   return `<ul class="bar-chart" role="list">${rows.join("")}</ul>`;
 }
@@ -266,16 +276,16 @@ function renderHtml(m,template){
    const style = emphasis ? ` tag-${item.status}` : "";
    return `<span class="tag${style}">${h(label)}</span> `;
  };
- const claim = item => `${tag(item)}${h(item.text)} ${refs(cite(item))}`;
- const modeReason = m.version === 2 && m.mode === "detailed" ? `<p class="meta">${h(m.modeReason)}</p>` : "";
+ const claim = item => `${tag(item)}${readerText(item.text)} ${refs(cite(item))}`;
+ const modeReason = m.version === 2 && m.mode === "detailed" ? `<p class="meta" data-reader-text>${h(m.modeReason)}</p>` : "";
  const claimItems = items => `<ul>${items.map(item => `<li>${claim(item)}</li>`).join("")}</ul>`;
  const list=(title,items)=>items.length?`<section><h3>${h(title)}</h3>${claimItems(items)}</section>`:"";
  const decisionSep = m.version === 2 && m.language === "en" ? ": " : "：";
  const decisionItem = d => {
-   const title = `${tag(d)}<strong>${h(d.text)}</strong> ${refs(cite(d))}`;
+   const title = `${tag(d)}<strong data-reader-text>${h(d.text)}</strong> ${refs(cite(d))}`;
    const metadata = m.version === 2 ?
-     `<div class="decision-fields"><span><b>${h(l.proposal)}</b>${decisionSep}${h(d.proposal)}</span> <span><b>${h(l.owner)}</b>${decisionSep}${h(d.owner)}</span></div>` :
-     `<br><span class="decision-meta">${h(l.proposal)}${decisionSep}${h(d.proposal)} · ${h(l.owner)}${decisionSep}${h(d.owner)}</span>`;
+     `<div class="decision-fields"><span><b>${h(l.proposal)}</b>${decisionSep}${readerText(d.proposal)}</span> <span><b>${h(l.owner)}</b>${decisionSep}${readerText(d.owner)}</span></div>` :
+     `<br><span class="decision-meta">${h(l.proposal)}${decisionSep}${readerText(d.proposal)} · ${h(l.owner)}${decisionSep}${readerText(d.owner)}</span>`;
    return `<li>${title}${metadata}</li>`;
  };
  const decisions = (title, items) => items.length ?
@@ -283,22 +293,22 @@ function renderHtml(m,template){
  const diagram=(d,i)=>{let body,desc="",legend="";
    if(d.type==="comparison") {
      const { columns, rows } = diagramTable(d);
-     body=`<div class="table-wrap"><table><thead><tr>${columns.map(c=>`<th scope="col">${h(c)}</th>`).join("")}<th scope="col">${h(l.sourceRef)}</th></tr></thead><tbody>${rows.map(r=>`<tr>${r.cells.map(c=>`<td>${h(c)}</td>`).join("")}<td>${refs(r.refs)}</td></tr>`).join("")}</tbody></table></div>`;
+     body=`<div class="table-wrap"><table><thead><tr>${columns.map(c=>`<th scope="col" data-reader-text>${h(c)}</th>`).join("")}<th scope="col">${h(l.sourceRef)}</th></tr></thead><tbody>${rows.map(r=>`<tr>${r.cells.map(c=>`<td data-reader-text>${h(c)}</td>`).join("")}<td>${refs(r.refs)}</td></tr>`).join("")}</tbody></table></div>`;
    } else if(d.type==="bars")body=renderBars(d,refs);
    else {
      const { svg, numberedEdges } = svgDiagram(d, i);
      body = svg;
      if (numberedEdges.length) {
-       legend = `<ol class="edge-labels">${numberedEdges.map(edge => `<li>${h(edge.label)} ${refs(edge.refs)}</li>`).join("")}</ol>`;
+       legend = `<ol class="edge-labels">${numberedEdges.map(edge => `<li>${readerText(edge.label)} ${refs(edge.refs)}</li>`).join("")}</ol>`;
      }
      desc = `<ul>${diagramRelations(d).map(e=>`<li>${h(e.from)} → ${h(e.to)}${e.label?`（${h(e.label)}）`:""} ${refs(e.refs)}</li>`).join("")}${d.nodes.map(n=>`<li>${h(n.label)} ${refs(n.refs)}</li>`).join("")}</ul>`;
    }
    const captionId = `diagram-caption-${i}`;
    if (desc) body = `<div class="diagram-scroll" tabindex="0" role="region" aria-labelledby="${captionId}">${body}</div>${legend}`;
-   return `<figure><figcaption id="${captionId}">${tag(d)}${h(d.title)} ${refs(cite(d))}</figcaption>${body}${desc?`<details class="diagram-text"><summary>${h(l.fallback)}</summary>${desc}</details>`:""}</figure>`;
+   return `<figure><figcaption id="${captionId}">${tag(d)}${readerText(d.title)} ${refs(cite(d))}</figcaption>${body}${desc?`<details class="diagram-text"><summary>${h(l.fallback)}</summary>${desc}</details>`:""}</figure>`;
  };
  const { blocking, other, hasMain, compact } = reportLayout(m);
- const heading = `<h1>${h(m.title)}</h1><p class="meta">${h(l.source)}: ${h(m.source.name)}${m.mode==="detailed"?` · ${h(l.detailed)}`:""}</p>`;
+ const heading = `<h1 data-reader-text>${h(m.title)}</h1><p class="meta">${h(l.source)}: ${readerText(m.source.name)}${m.mode==="detailed"?` · ${h(l.detailed)}`:""}</p>`;
  const overview = `<p class="lede">${claim(m.overview)}</p>`;
  const evidence = `<details><summary>${h(l.evidence)} (${m.anchors.length})</summary><ol class="evidence">${m.anchors.map((a,i)=>`<li id="src-${a.id}"><strong>[${i+1}] ${h(a.location)} · ${h(l.line)} ${a.startLine}–${a.endLine}</strong><blockquote>${h(a.quote)}</blockquote></li>`).join("")}</ol></details>`;
  const auditNotes = m.audit.notes.length ? `<details><summary>${h(l.audit)}</summary><ul>${m.audit.notes.map(n=>`<li>${h(n)}</li>`).join("")}</ul></details>` : "";
@@ -310,7 +320,7 @@ function renderHtml(m,template){
    return template.replace(/\{\{(LANG|TITLE|BODY|REPORT_SCRIPT|REPORT_SCRIPT_HASH)\}\}/g, (_, key) => vars[key]);
  };
  if (compact) return fillTemplate(`<header>${heading}</header>
-<div class="level">${overview}${m.keyPoints.length ? claimItems(m.keyPoints) : ""}</div>
+<div class="level" data-reader-quick>${overview}${m.keyPoints.length ? claimItems(m.keyPoints) : ""}</div>
 <div class="level">${evidence}${auditNotes}</div>`);
 
  const graphics = m.diagrams.map(diagram).join("");
@@ -318,12 +328,12 @@ function renderHtml(m,template){
  const primary = decisionFirst(m) ? pending + graphics : graphics + pending;
  const { sourceNote, auditNote } = visibleWarning(m);
  const partialWarning = m.version === 2 && sourceNote;
- const reviewNote = auditNote ? `<p>${partialWarning ? `<strong>${h(l.review)}</strong> ` : ""}${h(auditNote)}</p>` : "";
+ const reviewNote = auditNote ? `<p>${partialWarning ? `<strong>${h(l.review)}</strong> ` : ""}${readerText(auditNote)}</p>` : "";
  const warning = m.audit.status === "needs-review" ?
-   `<aside class="warning"><strong>${h(partialWarning ? l.scope : l.review)}</strong>${sourceNote ? `<p>${partialWarning ? "" : h(l.scope) + ": "}${h(sourceNote)}</p>` : ""}${reviewNote}</aside>` : "";
+   `<aside class="warning"><strong>${h(partialWarning ? l.scope : l.review)}</strong>${sourceNote ? `<p>${partialWarning ? "" : h(l.scope) + ": "}${readerText(sourceNote)}</p>` : ""}${reviewNote}</aside>` : "";
  const body=`<header><p class="brand">${h(l.brand)}</p>${heading}${modeReason}</header>${m.version === 2 ? "" : warning}
-<section class="level"><p class="eyebrow">${h(l.quick)}</p>${overview}${list(l.key,m.keyPoints)}</section>${m.version === 2 ? warning : ""}
-${hasMain?`<section class="level"><h2>${h(l.understand)}</h2>${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`<section><h3>${h(l.questions)}</h3><ul>${m.questions.map(q=>`<li>${h(q.text)} — ${h(q.why)} ${refs(q.refs)}</li>`).join("")}</ul></section>`:""}</section>`:""}
+<section class="level" data-reader-quick><p class="eyebrow">${h(l.quick)}</p>${overview}${list(l.key,m.keyPoints)}</section>${m.version === 2 ? warning : ""}
+${hasMain?`<section class="level"><h2>${h(l.understand)}</h2>${primary}${list(l.actions,m.actions)}${list(l.risks,m.risks)}${m.questions.length?`<section><h3>${h(l.questions)}</h3><ul>${m.questions.map(q=>`<li>${readerText(q.text)} — ${readerText(q.why)} ${refs(q.refs)}</li>`).join("")}</ul></section>`:""}</section>`:""}
 <section class="level"><h2>${h(l.deep)}</h2>${m.details.length||other.length?`<details><summary>${h(l.details)} (${m.details.length+other.length})</summary>${list(l.details,m.details)}${decisions(l.other,other)}</details>`:""}${evidence}${auditNotes}</section><footer>${h(l.generated)}</footer>`;
  return fillTemplate(body);
 }

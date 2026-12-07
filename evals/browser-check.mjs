@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { chromium, webkit } from "playwright";
 import { preparePilot } from "./pilot.mjs";
+import { countReadingUnits, readingBudget, readingEntries } from "../scripts/reading-budget.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const run = promisify(execFile);
@@ -25,8 +26,37 @@ async function waitForEvidence(page, hash) {
   }, hash);
 }
 
-async function verifyReport(page, url, description) {
+const normalizedField = text => text.replace(/\s+/gu, " ").trim();
+
+async function verifyReadingText(page, model, description) {
+  const fields = await page.locator("main [data-reader-text]:visible").evaluateAll(elements => elements
+    .filter(element => !element.closest("details:not([open])"))
+    .map(element => ({
+      text: element.textContent,
+      quick: Boolean(element.closest("[data-reader-quick]")),
+    })));
+  const sortedFields = entries => entries.flatMap(({ text, quick }) =>
+    typeof text === "string" && text.trim() ? [JSON.stringify([Boolean(quick), normalizedField(text)])] : []).sort();
+  // Match each field, including its multiplicity, before comparing the totals.
+  assert.deepEqual(sortedFields(fields), sortedFields(readingEntries(model)), description + ": default authored text differs");
+  const units = fields.map(({ text, quick }) => ({ quick, count: countReadingUnits(text, model.language) }));
+  const budget = readingBudget(model);
+  assert.equal(units.reduce((sum, field) => sum + (field.quick ? field.count : 0), 0), budget.quick, description);
+  assert.equal(units.reduce((sum, field) => sum + field.count, 0), budget.main, description);
+
+  const clipped = await page.locator(".diagram-node-label").evaluateAll(labels => labels.filter(label => {
+    const box = label.getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    return [...range.getClientRects()].some(rect => rect.left < box.left - 1 || rect.right > box.right + 1 ||
+      rect.top < box.top - 1 || rect.bottom > box.bottom + 1);
+  }).map(label => label.textContent));
+  assert.deepEqual(clipped, [], description + ": long node text must fit its diagram box");
+}
+
+async function verifyReport(page, { url, model }, description) {
   await page.goto(url);
+  await verifyReadingText(page, model, description);
   const initial = await page.locator("main").evaluate(main => ({
     open: main.querySelectorAll("details[open]").length,
     width: document.documentElement.scrollWidth,
@@ -171,10 +201,10 @@ async function checkBrowser(name, reports, tasks, packet) {
           if (/^https?:/u.test(request.url())) requests.push(request.url());
         });
         page.on("pageerror", error => pageErrors.push(error.message));
-        for (const { id, url } of reports) {
-          const description = `${name} ${width}px ${id}`;
+        for (const report of reports) {
+          const description = `${name} ${width}px ${report.id}`;
           try {
-            await verifyReport(page, url, description);
+            await verifyReport(page, report, description);
           } catch (error) {
             throw Error(description + ": browser verification failed", { cause: error });
           }
@@ -199,6 +229,31 @@ async function checkBrowser(name, reports, tasks, packet) {
   }
 }
 
+async function prepareLayoutSample(fixtures, out) {
+  const fixture = join(fixtures, "account-clarification");
+  const model = JSON.parse(await readFile(join(fixture, "model.json"), "utf8"));
+  model.language = "en";
+  model.mode = "detailed";
+  model.modeReason = "Exercise long diagram labels and consecutive repeating units.";
+  model.diagrams[0].nodes[0].label = "Retention threshold";
+  model.diagrams[0].nodes[1].label = "W".repeat(23);
+  const refs = [model.anchors[0].id];
+  model.diagrams.push({
+    id: "request-volumes", priority: "P1", status: "fact", type: "bars", title: "Synthetic volumes",
+    refs, unit: "requests per day", items: [
+      { label: "Scheduled", value: 8, refs },
+      { label: "Manual", value: 3, refs },
+    ],
+  });
+  const modelPath = join(out, "layout-model.json");
+  const directory = join(out, "layout");
+  await writeFile(modelPath, JSON.stringify(model));
+  await run(process.execPath, [
+    "scripts/render.mjs", modelPath, "--source", join(fixture, "original.md"), "--out", directory,
+  ], { cwd: root });
+  return { id: "layout", url: pathToFileURL(join(directory, "report.html")).href, model };
+}
+
 async function main() {
   const [engine, ...extra] = process.argv.slice(2);
   if (extra.length || (engine && !Object.hasOwn(engines, engine))) {
@@ -213,9 +268,15 @@ async function main() {
     await run(process.execPath, [
       "scripts/render.mjs", "examples/model.json", "--source", "examples/before.md", "--out", legacy,
     ], { cwd: root });
-    const makeReport = (id, dir) => ({ id, url: pathToFileURL(join(dir, "report.html")).href });
-    const reports = [makeReport("legacy", legacy),
-      ...(await readdir(fixtures)).sort().map(id => makeReport(id, join(fixtures, id)))];
+    const makeReport = async (id, dir, modelPath = join(dir, "model.json")) => ({
+      id, url: pathToFileURL(join(dir, "report.html")).href,
+      model: JSON.parse(await readFile(modelPath, "utf8")),
+    });
+    const reports = await Promise.all([
+      makeReport("legacy", legacy, new URL("../examples/model.json", import.meta.url)),
+      ...(await readdir(fixtures)).sort().map(id => makeReport(id, join(fixtures, id))),
+      prepareLayoutSample(fixtures, out),
+    ]);
     const study = join(out, "study");
     await preparePilot(study);
     const { studyId, assignments } = JSON.parse(await readFile(join(study, "study.json"), "utf8"));
