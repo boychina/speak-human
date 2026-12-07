@@ -36,26 +36,66 @@ test("CLI collects packet exports alongside earlier individual replies without d
     const extra = { ...first, caseId: extraCase.id, answers: Object.fromEntries(extraCase.gold.map(item => [item.id, ""])) };
     const extendedStudy = { ...study, assignments: [...assignments, { ...assignments[0], order: 2, caseId: extraCase.id }] };
     await writeFile(manifest, JSON.stringify(extendedStudy));
+    const run = command => JSON.parse(execFileSync(process.execPath, [
+      "evals/human.mjs", command, manifest, directory, ...(command === "coverage" ? [] : [grades]),
+    ], { cwd: new URL("../", import.meta.url), encoding: "utf8" }));
+    const empty = run("coverage");
+    assert.equal(empty.readers, 0);
+    assert.equal(empty.matchedCases, 0);
+    assert.deepEqual(empty.groupCoverage[0], {
+      group: "group-1", assignedTasks: 2, readersWithReplies: 0, completedPackets: 0,
+      missingCaseIds: ["rollback-window", "weekly-progress"],
+    });
     const packet = join(directory, "packet.json");
     await writeFile(packet, JSON.stringify({ replies: [first, extra] }));
-    await writeFile(join(directory, "individual.json"), JSON.stringify(first));
-    const run = command => JSON.parse(execFileSync(process.execPath, [
-      "evals/human.mjs", command, manifest, directory, grades,
-    ], { cwd: new URL("../", import.meta.url), encoding: "utf8" }));
+    await writeFile(join(directory, "individual.json"), JSON.stringify({ ...first, participant: "partial-reader" }));
+    await writeFile(join(directory, "duplicate.json"), JSON.stringify(first));
+    const intake = run("coverage");
+    assert.equal(intake.duplicateCopies, 1);
+    assert.equal(intake.matchedCases, 0);
+    assert.deepEqual(intake.groupCoverage[0], {
+      group: "group-1", assignedTasks: 2, readersWithReplies: 2, completedPackets: 1, missingCaseIds: [],
+    });
+    assert.deepEqual(intake.groupCoverage[1].missingCaseIds, ["rollback-window"]);
+    assert.doesNotMatch(JSON.stringify(intake), /partial-reader|two consecutive samples/u);
     assert.equal(run("collect").duplicateCopies, 1);
     const grading = JSON.parse(await readFile(grades, "utf8"));
-    assert.equal(grading.replies.length, 2);
+    assert.equal(grading.replies.length, 3);
     for (const reply of grading.replies) reply.correctAnswers = [];
     await writeFile(grades, JSON.stringify(grading));
     const result = run("score");
     assert.equal(result.study.duplicateCopies, 1);
-    assert.equal(result.study.readers, 1);
+    assert.equal(result.study.readers, 2);
+    assert.deepEqual(result.study.groupCoverage, intake.groupCoverage);
 
     await writeFile(packet, JSON.stringify({ replies: [first, responses[1]] }));
     assert.throws(() => run("score"), /one reader, group and study/u);
   } finally {
     await rm(root, { force: true, recursive: true });
   }
+});
+
+test("omitting one participant measures sensitivity on the same matched cases", async () => {
+  const { prepareGrading, scoreStudy } = await import("../evals/human.mjs");
+  const extra = { ...responses[2], participant: "p4", seconds: 100 };
+  const submitted = [...responses, extra];
+  const grading = prepareGrading(cases, study, submitted);
+  for (const [index, row] of submitted.entries()) {
+    const { replies: [reference] } = prepareGrading(cases, study, [row]);
+    grading.replies.find(reply => reply.id === reference.id).correctAnswers =
+      [[], ["threshold"], ["threshold", "content"], []][index];
+  }
+  const report = scoreStudy(cases, study, submitted, grading);
+  assert.equal(report.study.taskTimeReductionVsOriginal, 0.125);
+  assert.equal(report.study.accuracyDifferenceVsSummary, 0);
+  assert.deepEqual(report.study.readerSensitivity, {
+    testedReaders: 4,
+    comparableOmissions: 2,
+    omissionsLosingCoverage: 2,
+    taskTimeReductionVsOriginal: { min: -0.25, max: 0.5 },
+    accuracyDifferenceVsSummary: { min: -1 / 3, max: 1 / 3 },
+  });
+  assert.doesNotMatch(JSON.stringify(report.study.readerSensitivity), /"p[1-4]"/u);
 });
 
 test("distribution-ready tasks keep the grading key and arm outside reader HTML", async () => {
@@ -210,4 +250,11 @@ test("recalculating the comparison without each matched case reveals when the di
     { omittedCaseId: "rollback-window", taskTimeReductionVsOriginal: -0.5, accuracyDifferenceVsSummary: -1 },
     { omittedCaseId: "weekly-progress", taskTimeReductionVsOriginal: 0.5, accuracyDifferenceVsSummary: 1 },
   ]);
+  assert.deepEqual(result.readerSensitivity, {
+    testedReaders: 3,
+    comparableOmissions: 0,
+    omissionsLosingCoverage: 3,
+    taskTimeReductionVsOriginal: null,
+    accuracyDifferenceVsSummary: null,
+  });
 });

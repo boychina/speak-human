@@ -25,9 +25,12 @@ Use the same questions across conditions. Randomize conditions across readers, c
 3. Put the returned JSON files in a local directory. Build a grading packet, then give only that packet to the grader. It contains questions, references and answers with opaque reply IDs. Reader aliases, group labels and timings stay with the organiser.
 
 ```sh
+node evals/human.mjs coverage /path/to/pilot/study.json /path/to/replies
 node evals/human.mjs collect /path/to/pilot/study.json /path/to/replies /path/to/grading.json
 node evals/human.mjs score /path/to/pilot/study.json /path/to/replies /path/to/graded.json
 ```
+
+Run `coverage` as replies arrive, even with an empty reply directory. It counts readers with replies, complete packets and cases with zero replies by group. A group can cover all its cases through several partial returns while having zero complete packets. The report also counts cases with replies from all three conditions. It contains the study and packet IDs and counts without reader codes, timings or answer text.
 
 Before scoring, the grader replaces every `correctAnswers: null` with the IDs of fully correct answers or `[]`. Blank answers count toward the denominator. Collection and scoring count identical re-exports once and report `duplicateCopies`. Replies with different answers or elapsed times for the same reader and case require the organiser to resolve the conflict. The scorer checks study IDs and matches each distinct reply to its grade. Keep participant responses and grades outside Git.
 
@@ -50,6 +53,8 @@ Use `study.json` → `blocks` to find the three groups for each set and their la
 The `study` comparisons use only cases with responses from all three arms. Time compares the median of each case’s median task time, and accuracy averages case-level accuracy equally. Missing coverage yields no comparison, and small or uneven samples should be treated as exploratory.
 
 With at least two matched cases, `study.caseSensitivity` reports both differences again after dropping each matched case in turn. Use the recalculations to see whether the direction or size of an estimated effect depends on an individual case. Read them alongside the participant counts and coverage. An empty list means fewer than two cases were matched.
+
+`study.readerSensitivity` separately removes all answers from one reader at a time. The ranges summarize how much the two comparisons vary across these omissions while keeping the same set of matched cases. An omission that leaves any of those cases without a condition is counted in `omissionsLosingCoverage`. If every omission loses coverage, both ranges are null. These are descriptive sensitivity ranges. Interpret them with the sample size and assignment coverage.
 
 ## 问卷星短版试测
 

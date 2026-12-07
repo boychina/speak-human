@@ -8,14 +8,14 @@ import { taskTiming } from "./reading-task.mjs";
 const conditions = ["A", "B", "C"];
 const readerCode = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$/u;
 
-function validatedReplies(cases, study, responses) {
+function validatedReplies(cases, study, responses, { allowEmpty = false } = {}) {
   if (typeof study?.studyId !== "string" || !study.studyId || !Array.isArray(study.assignments)) {
     throw Error("Provide the study.json generated with the reader packets");
   }
   if (study.corpusDigest !== corpusDigest(cases)) throw Error("Study uses a different reference corpus");
   const phased = study.timing === taskTiming;
   if (study.timing !== undefined && !phased) throw Error("Unsupported study timing protocol");
-  if (!Array.isArray(responses) || !responses.length) throw Error("No submitted reader replies");
+  if (!Array.isArray(responses) || (!allowEmpty && !responses.length)) throw Error("No submitted reader replies");
   const fixtures = new Map(cases.map(fixture => [fixture.id, fixture]));
   const keyFor = (group, caseId) => JSON.stringify([group, caseId]);
   const assignments = new Map();
@@ -60,9 +60,39 @@ function validatedReplies(cases, study, responses) {
     if (previous === id) continue;
     if (previous) throw Error("Conflicting replies for one reader and case: " + caseId);
     reader.cases.set(caseId, id);
-    replies.push({ id, caseId, condition, participant, seconds, initialReadingSeconds, items });
+    replies.push({ id, caseId, condition, group, participant, seconds, initialReadingSeconds, items });
   }
   return replies;
+}
+
+function replyCoverage(cases, study, replies, duplicateCopies) {
+  const byCase = new Map(cases.map(({ id }) => [id, { caseId: id, A: 0, B: 0, C: 0 }]));
+  const groups = new Map();
+  for (const { group, caseId } of study.assignments) {
+    if (!groups.has(group)) groups.set(group, { missing: new Set(), readers: new Map(), assignedTasks: 0 });
+    const packet = groups.get(group);
+    packet.missing.add(caseId);
+    packet.assignedTasks++;
+  }
+  for (const { caseId, condition, group, participant } of replies) {
+    byCase.get(caseId)[condition]++;
+    const packet = groups.get(group);
+    packet.missing.delete(caseId);
+    packet.readers.set(participant, (packet.readers.get(participant) ?? 0) + 1);
+  }
+  const coverage = [...byCase.values()];
+  const groupCoverage = [...groups].map(([group, { assignedTasks, missing, readers }]) => ({
+    group, assignedTasks, readersWithReplies: readers.size,
+    completedPackets: [...readers.values()].filter(count => count === assignedTasks).length,
+    missingCaseIds: [...missing],
+  }));
+  return {
+    readers: groupCoverage.reduce((sum, group) => sum + group.readersWithReplies, 0),
+    duplicateCopies,
+    matchedCases: coverage.filter(row => conditions.every(condition => row[condition] > 0)).length,
+    coverage,
+    groupCoverage,
+  };
 }
 
 export function prepareGrading(cases, study, responses) {
@@ -87,6 +117,47 @@ function compareMatchedCases(perCase) {
   };
 }
 
+function matchedCaseInputs(cases, observations) {
+  const byCase = new Map(cases.map(({ id }) => [id, { A: [], B: [], C: [] }]));
+  for (const row of observations) byCase.get(row.caseId)[row.condition].push(row);
+  return cases.flatMap(({ id, gold }) => {
+    const arms = byCase.get(id);
+    return conditions.every(condition => arms[condition].length) ? [{ caseId: id, questions: gold.length, arms }] : [];
+  });
+}
+
+function measureCases(inputs, omittedReader) {
+  return inputs.flatMap(({ caseId, questions, arms }) => {
+    const remaining = conditions.map(condition => arms[condition].filter(row => row.participant !== omittedReader));
+    if (remaining.some(rows => !rows.length)) return [];
+    const metrics = Object.fromEntries(remaining.map((rows, index) => [conditions[index], {
+      seconds: median(rows.map(row => row.seconds)),
+      accuracy: rows.reduce((sum, row) => sum + row.correctAnswers.length, 0) / (rows.length * questions),
+    }]));
+    return [{ caseId, ...metrics }];
+  });
+}
+
+function measureReaderSensitivity(inputs) {
+  const readers = new Set(inputs.flatMap(({ arms }) =>
+    conditions.flatMap(condition => arms[condition].map(row => row.participant))));
+  const comparisons = [];
+  for (const reader of readers) {
+    const remaining = measureCases(inputs, reader);
+    if (remaining.length === inputs.length) comparisons.push(compareMatchedCases(remaining));
+  }
+  const extent = key => comparisons.length ? comparisons.reduce(({ min, max }, result) => ({
+    min: Math.min(min, result[key]), max: Math.max(max, result[key]),
+  }), { min: comparisons[0][key], max: comparisons[0][key] }) : null;
+  return {
+    testedReaders: readers.size,
+    comparableOmissions: comparisons.length,
+    omissionsLosingCoverage: readers.size - comparisons.length,
+    taskTimeReductionVsOriginal: extent("taskTimeReductionVsOriginal"),
+    accuracyDifferenceVsSummary: extent("accuracyDifferenceVsSummary"),
+  };
+}
+
 export function scoreStudy(cases, study, responses, grading) {
   const replies = validatedReplies(cases, study, responses);
   if (grading?.studyId !== study.studyId || !Array.isArray(grading.replies)) throw Error("Provide grading for this study");
@@ -102,44 +173,30 @@ export function scoreStudy(cases, study, responses, grading) {
     return { caseId, condition, participant, seconds, correctAnswers };
   });
 
-  const coverage = cases.map(({ id }) => ({
-    caseId: id,
-    ...Object.fromEntries(conditions.map(condition => [condition,
-      observations.filter(row => row.caseId === id && row.condition === condition).length])),
-  }));
-  const sharedCases = coverage.filter(row => conditions.every(condition => row[condition] > 0));
-  const perCase = sharedCases.map(({ caseId }) => {
-    const questions = cases.find(fixture => fixture.id === caseId).gold.length;
-    const metrics = Object.fromEntries(conditions.map(condition => {
-      const rows = observations.filter(row => row.caseId === caseId && row.condition === condition);
-      return [condition, {
-        seconds: median(rows.map(row => row.seconds)),
-        accuracy: rows.reduce((sum, row) => sum + row.correctAnswers.length, 0) / (rows.length * questions),
-      }];
-    }));
-    return { caseId, ...metrics };
-  });
+  const scored = score(cases, { mode: "human", observations });
+  const inputs = matchedCaseInputs(cases, observations);
+  const perCase = measureCases(inputs);
   const caseSensitivity = perCase.length > 1 ? perCase.map(({ caseId }) => {
     const remaining = perCase.filter(row => row.caseId !== caseId);
     const { taskTimeReductionVsOriginal, accuracyDifferenceVsSummary } = compareMatchedCases(remaining);
     return { omittedCaseId: caseId, taskTimeReductionVsOriginal, accuracyDifferenceVsSummary };
   }) : [];
-  const readers = new Set(observations.map(row => row.participant));
   const initialReadingByArm = study.timing === taskTiming ? Object.fromEntries(conditions.map(condition => {
     const times = replies.filter(reply => reply.condition === condition).map(reply => reply.initialReadingSeconds);
     return [condition, { replies: times.length, medianSeconds: median(times) }];
   })) : undefined;
   return {
-    ...score(cases, { mode: "human", observations }),
+    ...scored,
     study: {
-      studyId: study.studyId, readers: readers.size, duplicateCopies: responses.length - replies.length,
-      matchedCases: perCase.length, coverage,
+      studyId: study.studyId,
+      ...replyCoverage(cases, study, replies, responses.length - replies.length),
       materialsDigest: study.materialsDigest,
       presentationDigest: study.presentationDigest,
       packetDigest: study.packetDigest,
       ...(initialReadingByArm ? { timing: study.timing, initialReadingByArm } : {}),
       ...compareMatchedCases(perCase),
       caseSensitivity,
+      readerSensitivity: measureReaderSensitivity(inputs),
     },
   };
 }
@@ -167,13 +224,22 @@ function expandReplyFile(file) {
 
 async function main() {
   const [command, manifest, responsesDir, gradingPath, ...extra] = process.argv.slice(2);
-  if (!["collect", "score"].includes(command) || !manifest || !responsesDir || !gradingPath || extra.length) {
-    throw Error("Usage: node evals/human.mjs collect|score study.json responses-dir grading.json");
+  const coverageOnly = command === "coverage";
+  if (!["coverage", "collect", "score"].includes(command) || !manifest || !responsesDir ||
+      (coverageOnly ? gradingPath !== undefined : !gradingPath) || extra.length) {
+    throw Error("Usage: node evals/human.mjs coverage study.json responses-dir\n" +
+      "       node evals/human.mjs collect|score study.json responses-dir grading.json");
   }
   const [cases, study, files] = await Promise.all([loadCorpus(), readJson(manifest), readdir(responsesDir, { withFileTypes: true })]);
   const paths = files.filter(entry => entry.isFile() && entry.name.endsWith(".json")).map(entry => join(responsesDir, entry.name));
   const responses = (await Promise.all(paths.map(readJson))).flatMap(expandReplyFile);
-  if (command === "collect") {
+  if (coverageOnly) {
+    const replies = validatedReplies(cases, study, responses, { allowEmpty: true });
+    console.log(JSON.stringify({
+      studyId: study.studyId, packetDigest: study.packetDigest,
+      ...replyCoverage(cases, study, replies, responses.length - replies.length),
+    }, null, 2));
+  } else if (command === "collect") {
     const grading = prepareGrading(cases, study, responses);
     await writeFile(gradingPath, JSON.stringify(grading, null, 2) + "\n", { flag: "wx" });
     console.log(JSON.stringify({
