@@ -132,6 +132,26 @@ async function verifyPrint(page, url) {
   assert.equal(state.after, state.before, "printing must restore the reader's disclosure state");
 }
 
+async function verifyDiagramReturn(page, url) {
+  await page.goto("about:blank");
+  await page.setContent('<iframe sandbox="allow-scripts" width="280" height="500"></iframe>');
+  await page.evaluate(html => {
+    document.querySelector("iframe").src = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+  }, await readFile(fileURLToPath(url), "utf8"));
+  const frame = page.frameLocator("iframe");
+  const diagram = frame.locator("details.diagram-text").first();
+  const summary = diagram.locator("summary");
+  await summary.click();
+  const reference = diagram.locator("a.ref").last();
+  const hash = await reference.getAttribute("href");
+  await reference.click();
+  await frame.locator(hash + ":focus").waitFor();
+  await summary.click();
+  await frame.locator(hash + " .evidence-return").click();
+  assert.ok(await reference.evaluate(link => document.activeElement === link));
+  assert.ok(await reference.isVisible());
+}
+
 async function verifyKeyboardNavigation(page, url) {
   await page.goto(url);
   const reference = page.locator("main .lede .ref").last();
@@ -249,6 +269,7 @@ async function checkBrowser(name, reports, tasks, packet) {
           await verifyTask(page, task);
         }
         await verifyPacket(page, packet);
+        await verifyDiagramReturn(page, reports[0].url);
         if (width === 1280) await verifyKeyboardNavigation(page, reports[0].url);
         if (width === 1280 && name !== "webkit") {
           await verifyPrint(page, reports[0].url);

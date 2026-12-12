@@ -10,6 +10,8 @@ const reportScript = `(() => {
   const opaqueBlob = location.protocol === "blob:" && self.origin === "null";
 
   function restoreReference(reference) {
+    const disclosure = reference.closest("details");
+    if (disclosure) disclosure.open = true;
     reference.scrollIntoView({ block: "center", inline: "nearest" });
     reference.focus({ preventScroll: true });
     backToReading.remove();
