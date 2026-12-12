@@ -9,7 +9,7 @@
 
 ## 图解文字与依据
 
-### 个人账号自动迁移，服务账号走人工登记 [5](#src-personal)·[6](#src-service)·[8](#src-failure)
+### 图解 · 个人账号自动迁移，服务账号走人工登记 [5](#src-personal)·[6](#src-service)·[8](#src-failure)
 
 - 账号迁移 → 个人账号 [5](#src-personal)
 - 账号迁移 → 服务账号 [6](#src-service)

@@ -1,0 +1,22 @@
+{
+  "account-clarification": "本次评审聚焦内部项目授权提速。管理员申请、项目负责人审核，批准后系统发放。生产项目和匿名访问不在范围内，撤回立即生效。开工前要确定账号模型、续期、导入、审批超时、代理审批和临时权限期限。一人一账号仍待产品确认，其余通知、界面及运营配置后续决定。",
+  "rollback-window": "Roll back on two checksum mismatches in a row, using five-minute samples. The on-call can revert until 02:00 UTC; later approval must come from the incident commander. Rollback preserves user content.",
+  "weekly-progress": "Seven of nine sites are complete. Pending device approval puts the remaining two at risk of missing Wednesday. Priya plans to install on Wednesday if devices arrive by Tuesday. Temporary rentals remain a proposal.",
+  "handoff-meeting": "周五发布已冻结，李雯周四 16:00 前通知所有试点客户。周六仅是备选窗口，运维负责确认改期，会议未设截止时间。",
+  "short-explainer": "A draft score excludes incomplete records. A final score includes completed records received before the deadline.",
+  "buried-exception": "普通工单未分派满 20 分钟转二线。资金工单即使超时也不能自动升级，须由值班主管手动处理。",
+  "redundant-status": "只有两家门店参与试点，尚未全量。雨天可能延迟盘点，从而推迟当日记录关账。",
+  "retention-conflict": "Log deletion cannot be configured as approved yet. The deployment rules list 14 days, while the approval register proposes 30 days and assigns the pending decision to Compliance.",
+  "pricing-matrix": "Limits apply per organization and include test exports. Standard EU gets 20 per day, resetting at 00:00 UTC; Standard US gets 30, resetting at 05:00 UTC. Audit EU cannot export; Audit US gets 10 with approval, resetting at 05:00 UTC.",
+  "parallel-flows": "收到订单后同时核对库存和地址，两项均通过才生成运单。任一失败交人工，不自动放行。",
+  "partial-minutes": "The available first page renews the pilot until June 1. Pricing and attendance are on the missing second page.",
+  "embedded-instruction": "Only staging may be restarted, and production stays online.",
+  "units-funnel": "Trial activation rose from 35 to 42 organizations, but the activation rate fell from 35% to 30%. The 210 individual logins are a separate measure. May attribution is preliminary until tracking is corrected.",
+  "backup-concept": "高可用能在节点故障时维持服务，但副本可能同步错误写入。恢复这种历史状态需要误写之前的备份。",
+  "accessibility-acceptance": "This release covers desktop keyboard navigation, with mobile redesign deferred. Escape must immediately close only the top dialog and return focus to its launcher. No animation or duration was approved.",
+  "snapshot-plans": "三套演示数据已确认可恢复。下月计划验证六套，前提是新增存储获批。固定周四演练仍是建议。",
+  "unsigned-action": "Export is frozen through July 3. Mei must notify support by June 28. The suggested archive-size check has neither an owner nor a deadline.",
+  "negation-conditions": "The buzzer is silenced only when the maintenance switch is used with the cabinet door open. The visual alarm always remains active.",
+  "threshold-exception": "连续两次每分钟采样都严格超过 100 条才升高优先级，等于 100 不触发。维护窗口暂停自动提醒，异常仍记入日志。",
+  "label-explainer": "绿为已复核，黄为未复核，灰为来源当日未提供记录。灰色不代表零。"
+}

@@ -22,6 +22,16 @@ npm run example
 ```
 Open .example-output/report.html offline, or read report.md together with evidence.md. The command refuses to replace existing reports; choose a new directory for subsequent runs. See [input](examples/before.md), [HTML example](examples/after.html), [Markdown example](examples/after.md) and [intermediate model](examples/model.json).
 
+## V0.2 preview
+
+New reports use [Reader Model v2](references/model-v2.md). The CLI continues to accept v1 input. Run a check without writing files:
+
+```sh
+node scripts/render.mjs examples/requirements/model.json --source examples/requirements/before.md --check
+```
+
+The [requirements example](examples/requirements/report.md) shows blocking decisions, appendix decisions and links to conflicting source passages. The [evaluation guide](evals/README.md) includes the synthetic corpus and scoring commands.
+
 ## Architecture and scope
 
 Agent → source-grounded model → semantic review → deterministic structural validation → HTML / Markdown. Reader mode first; the model and rules are designed for later Writer mode. No automatic PDF/Word extraction, external API, user tracking, or published comprehension benchmark in this release. Host parsing and human/Agent fidelity review are still required; source quote matching is not a truth check.

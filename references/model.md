@@ -1,5 +1,7 @@
 # Reader model v1
 
+Use [v2](model-v2.md) for newly authored reports. The fields below describe the legacy format and the shared base of v2.
+
 The Agent creates JSON; scripts validate and render, never call a model. This shared contract is the future writer/reader boundary; writer mode is not implemented.
 
 Required top-level fields:
@@ -9,7 +11,7 @@ Required top-level fields:
 - overview: Claim; keyPoints, actions, details, risks: Claim arrays (empty allowed).
 - Optional decisions: [{text, proposal, owner, priority: blocking|other, refs}]. Each is an unresolved source decision; proposal must be the source's proposal or explicitly 'not specified'; owner from source or 'not specified'. Cite the actual decision row. Blocking in main, other in appendix. Do not silently downgrade priority.
 - questions: [{text, why, refs}]; a question is not a fact. Cite the nearby source discussion that motivates the gap; absence is established by full-document review, not by one quote.
-- anchors: [{id, location, startLine, endLine, quote}]; IDs lowercase letters/digits/hyphens, starting with a letter, max 40. Lines are 1-based inclusive in the exact UTF-8 source text passed to the renderer. For PDF/Word, use reliable host extraction with page/heading labels and preserve native location in location. Quote must occur within those lines after whitespace normalization. Never fabricate page numbers.
+- anchors: [{id, location, startLine, endLine, quote}]; IDs lowercase letters/digits/hyphens, starting with a letter, max 40. Lines are 1-based inclusive in the exact UTF-8 source text passed to the renderer. Count blank lines. For PDF/Word, use reliable host extraction with page/heading labels and preserve native location in location. Quote must occur within those lines after whitespace normalization. Never fabricate page numbers.
 - diagrams: array of Diagram (0–2).
 - audit: {status: reviewed|needs-review, notes: string[]}. Reviewed means the Agent performed a source comparison; not independently certified. Partial sources and unresolved semantic issues require needs-review plus a note.
 
